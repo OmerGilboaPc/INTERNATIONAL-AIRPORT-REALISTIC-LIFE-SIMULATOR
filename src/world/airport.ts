@@ -20,7 +20,7 @@ export class Airport {
   async load() {
     const [w, st, pr, mean, ph] = await Promise.all([json<WorldData>('world/world.json'), loadAmb('world/static.amb'), loadAmb('world/props.amb'), json('tex/mean.json'), json('ph/ph.json')]); this.data = w; setTextureInfo(mean, ph); for (const z of [...Object.keys(PROBES), 'ext']) this.envs.set(z, makeEnv()); this.signs = new Signs(this);
     const lms = Array.from({ length: w.atlas.pages }, (_, i) => { const f = (n: string) => { const t = tex(`world/lm${i}_${n}.webp`, { full: true }); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.anisotropy = 1; return t; }; return { day: f('day'), lamp: f('lamp') }; });
-    for (const m of st.meshes) { const [zone, mat, page] = m.name.split('|'); const ext = zone.startsWith('ext'); const o = new THREE.Mesh(m.geo, material(mat, { env: this.envs.get(this.envKey(zone)), envKey: this.envKey(zone), page: +page, lm: +page >= 0 ? lms[+page] : undefined, outdoor: ext && !zone.includes('near') })); this.reg(o, zone, mat); }
+    for (const m of st.meshes) { const [zone, mat, page] = m.name.split('|'); const ext = zone.startsWith('ext'); const o = new THREE.Mesh(m.geo, material(mat, { env: this.envs.get(this.envKey(zone)), envKey: this.envKey(zone), page: +page, lm: +page >= 0 ? lms[+page] : undefined, outdoor: ext && !zone.includes('near'), vcolor: false })); this.reg(o, zone, mat); }
     for (const m of pr.meshes) { const [p] = m.name.split('|'); const l = this.protos.get(p); if (l) l.push(m); else this.protos.set(p, [m]); }
     for (const [zone, name, rows] of w.inst) this.instances(zone, name, rows);
     for (const b of w.boxes) this.col.add(Collide.box(b)); for (const f of w.nav) void f;
@@ -30,13 +30,16 @@ export class Airport {
   }
   envKey(z: string) { if (this.envs.has(z)) return z; const b = z.split(':')[0]; return this.envs.has(b) ? b : 'ext'; }
   private reg(o: THREE.Object3D, zone: string, mat: string) {
-    o.name = zone + '|' + mat; const g = mat.startsWith('glass') || mat.startsWith('emit') || mat.startsWith('screen'); o.castShadow = !g; o.receiveShadow = !mat.startsWith('emit'); o.matrixAutoUpdate = false; o.updateMatrix(); if (mat.startsWith('glass')) o.renderOrder = 5; const z = zone; const l = this.zones.get(z); if (l) l.push(o); else this.zones.set(z, [o]); this.group.add(o);
+    o.name = zone + '|' + mat; const flat = /^(mark|decal|asphalt|concrete_apron|paving|grass)/.test(mat); const g = flat || mat.startsWith('glass') || mat.startsWith('emit') || mat.startsWith('screen'); o.castShadow = !g; o.receiveShadow = !mat.startsWith('emit'); o.matrixAutoUpdate = false; o.updateMatrix(); if (mat.startsWith('glass')) o.renderOrder = 5; const z = zone; const l = this.zones.get(z); if (l) l.push(o); else this.zones.set(z, [o]); this.group.add(o);
   }
   /** Instanced copies of a prototype. rows: x y z yaw sx sy sz per instance. */
   instances(zone: string, name: string, rows: number[], colors?: THREE.Color[]): THREE.InstancedMesh[] {
+    if (rows.length / 7 > 60 && zone.startsWith('ext')) return this.split(zone, name, rows);
     const parts = this.protos.get(name); if (!parts) { console.warn('no proto', name); return []; } const n = rows.length / 7; const M = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0); const out: THREE.InstancedMesh[] = []; const k = this.envKey(zone);
-    for (const p of parts) { const im = new THREE.InstancedMesh(p.geo, material(p.mat, { env: this.envs.get(k), envKey: k, screens: s => this.signs.screen(s) }), n); for (let i = 0; i < n; i++) { const r = rows.slice(i * 7, i * 7 + 7); M.compose(new THREE.Vector3(r[0], r[1], r[2]), q.setFromAxisAngle(Y, r[3]), new THREE.Vector3(r[4], r[5], r[6])); im.setMatrixAt(i, M); if (colors && p.mat.startsWith('case')) im.setColorAt(i, colors[i]); } im.computeBoundingSphere(); im.computeBoundingBox(); this.reg(im, zone, p.mat); if (['downlight', 'spot'].includes(name) || p.mat.startsWith('vc')) im.castShadow = false; if (p.mat.startsWith('vc') || ['tray', 'stanchion', 'kiosk'].includes(name)) im.layers.set(1); out.push(im); } return out;
+    for (const p of parts) { const im = new THREE.InstancedMesh(p.geo, material(p.mat, { env: this.envs.get(k), envKey: k, outdoor: zone.startsWith('ext') && !zone.includes('near'), screens: s => this.signs.screen(s) }), n); for (let i = 0; i < n; i++) { const r = rows.slice(i * 7, i * 7 + 7); M.compose(new THREE.Vector3(r[0], r[1], r[2]), q.setFromAxisAngle(Y, r[3]), new THREE.Vector3(r[4], r[5], r[6])); im.setMatrixAt(i, M); if (colors && p.mat.startsWith('case')) im.setColorAt(i, colors[i]); } im.computeBoundingSphere(); im.computeBoundingBox(); this.reg(im, zone, p.mat); if (['downlight', 'spot', 'fence'].includes(name) || name.startsWith('lt_') || p.mat.startsWith('vc')) im.castShadow = false; if (p.mat.startsWith('vc') || ['tray', 'stanchion', 'kiosk'].includes(name)) im.layers.set(1); out.push(im); } return out;
   }
+  /** Break large outdoor sets into tiles so the frustum can reject them. */
+  private split(zone: string, name: string, rows: number[]) { const t = new Map<string, number[]>(), S = 320; for (let i = 0; i < rows.length; i += 7) { const k = Math.floor(rows[i] / S) + ',' + Math.floor(rows[i + 2] / S); let l = t.get(k); if (!l) t.set(k, l = []); l.push(...rows.slice(i, i + 7)); } const out: THREE.InstancedMesh[] = []; for (const l of t.values()) for (let i = 0; i < l.length; i += 7 * 60) out.push(...this.instances(zone, name, l.slice(i, i + 7 * 60))); return out; }
   private async loadVolume() {
     const v = this.data.vol, d = await gunzip(await bytes('world/probes.bin')); const n = v.n[0] * v.n[1] * v.n[2]; const rd = (o: number) => { const f = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) f[i] = d[o * n * 3 + i]; return f; };
     const sq = (f: Float32Array) => { for (let i = 0; i < f.length; i++) { const x = f[i] / 255; f[i] = x * x * 4; } return f; }; const day = sq(rd(0)), lamp = sq(rd(4));
@@ -56,6 +59,7 @@ export class Airport {
   // ---- reflection probes
   private cube?: THREE.WebGLCubeRenderTarget; private cubeCam?: THREE.CubeCamera; private pm?: THREE.PMREMGenerator; private queue: string[] = []; private olds: THREE.WebGLRenderTarget[] = []; private rts = new Map<string, THREE.WebGLRenderTarget>();
   queueProbes(first?: string) { const all = Object.keys(PROBES); this.queue = first && all.includes(first) ? [first, ...all.filter(z => z !== first)] : all; }
+  probePos(z: string) { return PROBES[z][0]; }
   get probesPending() { return this.queue.length; }
   captureNext(r: THREE.WebGLRenderer, scene: THREE.Scene, size: number, before: (zone: string) => void): boolean {
     const z = this.queue.shift(); if (!z) return false; if (!this.cube) { this.cube = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: false }); this.cubeCam = new THREE.CubeCamera(.2, 900, this.cube); this.cubeCam.layers.set(0); this.pm = new THREE.PMREMGenerator(r); }

@@ -1,6 +1,6 @@
 // Asset loading: packed meshes (.amb), bitmap textures and JSON, with byte-free progress reporting.
 import * as THREE from 'three';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { MeshoptDecoder } from 'meshoptimizer/decoder';
 
 export const BASE = 'assets/';
 let total = 0, done = 0; let onProg: (f: number, label: string) => void = () => {};

@@ -5,13 +5,11 @@ import mats
 from terminal import *
 from props import build_props, load_ph, PH
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); OUT = ROOT + '/public/assets/world'; TMP = os.path.dirname(os.path.abspath(__file__)) + '/out'
-VOL = dict(o=[-112, .5, -48], d=[2.0, 1.6, 2.0], n=[113, 12, 48])
+VOL = dict(o=[-112, .5, -48], d=[2.0, 1.6, 2.0], n=[113, 12, 57])
 
 def make(a):
     A = Atlas(2048); W = World(A); build_props(W); load_ph(W, a.ph); build_terminal(W)
-    try:
-        import exterior; exterior.build(W)
-    except ImportError: pass
+    import exterior; exterior.build(W)
     pages, use = A.pack(); print('lightmap pages', pages, f'{use:.0%}'); return W, A
 
 def lm_uv(A, l):

@@ -170,7 +170,7 @@ def side_top(W, x, y):
 
 def checkin(W, y):
     """Four check-in islands, each with counters on both sides and a header with airline screens."""
-    n = 0; airlines = ['Aurelia Airways', 'Aurelia Airways', 'Nordwind', 'Pacific Crown', 'Solis Air', 'Meridian', 'Azure Atlantic', 'SkyBridge']
+    n = 0; airlines = ['Aurelia Airways', 'Aurelia Airways', 'Nordhaven', 'Pacific Crown', 'Solis Air', 'Kestrel Air', 'Azure Atlantic', 'Halcyon']
     for i, x in enumerate((-22, -8, 8, 22)):
         with W.at(x, y, 26):
             for s in (-1, 1):
