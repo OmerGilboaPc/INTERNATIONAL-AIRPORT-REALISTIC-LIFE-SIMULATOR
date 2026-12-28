@@ -68,7 +68,7 @@ export class Game {
   /** The video wall in the control room shows live cameras while the player is in there. */
   private cctv: Cctv | null = null; private watch(dt: number) {
     const p = this.player.world, e = this.e; if (p.y < 5 || p.x > -30 || p.x < -46.5 || p.z < -3 || p.z > 8 || this.player.space) return; const C = this.cctv ??= new Cctv(); if (!C.ready) e.air.signs.cctvMat.forEach((m, i) => { (m as THREE.MeshBasicMaterial).map = C.tex[i]; (m as THREE.MeshBasicMaterial).color.setScalar(1.15); m.needsUpdate = true; });
-    const v = C.next(dt); if (!v) return; const q = v.position; this.crowd.update(0, v); this.props.begin(); this.life.dressing(q); this.machines.bags(this.props, q, this.now); for (const b of this.ops.collect(q)) this.props.raw(b.k, b.m, b.c); this.props.end(); e.air.cull(q.x, q.y, q.z); C.render(e.r, e.scene, this.now); e.air.cull(e.cam.position.x, e.cam.position.y, e.cam.position.z);
+    const v = C.next(dt); if (!v) return; const q = v.position; this.crowd.update(0, v); this.props.begin(); this.life.dressing(q); this.machines.bags(this.props, q, this.now); for (const b of this.ops.collect(q)) this.props.raw(b.k, b.m, b.c); this.props.end(); e.air.lods.update(v); e.air.cull(q.x, q.y, q.z); C.render(e.r, e.scene, this.now); e.air.lods.update(e.cam); e.air.cull(e.cam.position.x, e.cam.position.y, e.cam.position.z);
   }
   step(dt: number, draw = true) {
     const e = this.e, P = this.player, p = P.world, cam = e.cam.position; this.crowd.setEnv(e.air.envs.get('hall')!.tex.value); if (!this.paused) this.now += dt / 60 * this.rate; e.setTime(this.now / 60 % 24);

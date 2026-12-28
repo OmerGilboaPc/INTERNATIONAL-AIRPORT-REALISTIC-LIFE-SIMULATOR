@@ -1,4 +1,5 @@
 // Loads the built airport: static architecture, instanced props, lightmaps, irradiance volume, probes and collision.
+import { Lods } from './lod';
 import * as THREE from 'three';
 import { json, loadAmb, tex, Amb } from '../core/assets';
 import { G, makeEnv, ZoneEnv } from '../core/shading';
@@ -18,7 +19,7 @@ const PROBES: Record<string, [number[], number[], number[]]> = {   // position, 
   concW: [[-78, 8.8, -35], [-110, 6, -46], [-44, 14, -26]], concC: [[0, 8.8, -34], [-44, 6, -46], [44, 14, -26]], concE: [[84, 8.8, -36], [44, 6, -46], [110, 14, -26]], arr: [[0, 2.4, 28], [-60, 0, 8], [60, 4.7, 44]], bag: [[14, 2.4, -14], [-26.5, 0, -34], [40, 4.5, 18]], staff: [[-38, 7.8, 1], [-46, 6, -14], [-27.2, 9, 8]], bhs: [[-42, 3.2, -18], [-60, 0, -46], [-26.5, 5, 8]],
 };
 export class Airport {
-  data!: WorldData; group = new THREE.Group(); envs = new Map<string, ZoneEnv>(); col = new Collide(); zones = new Map<string, THREE.Object3D[]>(); protos = new Map<string, Amb[]>(); signs!: Signs; private vol!: Volume;
+  lods = new Lods(); data!: WorldData; group = new THREE.Group(); envs = new Map<string, ZoneEnv>(); col = new Collide(); zones = new Map<string, THREE.Object3D[]>(); protos = new Map<string, Amb[]>(); signs!: Signs; private vol!: Volume;
   async load(fine = true) {
     const [w, st, pr, mean, ph] = await Promise.all([json<WorldData>('world/world.json'), loadAmb('world/static.amb'), loadAmb('world/props.amb'), json('tex/mean.json'), json('ph/ph.json')]); this.data = w; setTextureInfo(mean, ph); for (const z of [...Object.keys(PROBES), 'ext']) this.envs.set(z, makeEnv()); this.signs = new Signs(this);
     const lms = Array.from({ length: w.atlas.pages }, (_, i) => { const f = (n: string) => { const t = tex(`world/lm${i}_${n}${fine ? '' : '_s'}.webp`, { full: true }); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.anisotropy = 1; return t; }; return { day: f('day'), lamp: f('lamp') }; });
@@ -28,7 +29,7 @@ export class Airport {
     for (const b of w.boxes) this.col.add(Collide.box(b)); for (const f of w.nav) void f;
     const voids = w.meta.voids || {}; for (const r of (w as any).walk || []) this.col.floors.push({ x0: r[0], z0: r[1], x1: r[2], z1: r[3], y: r[4], holes: voids[String(r[4])] || voids[r[4].toFixed(1)] });
     this.col.floors.push({ x0: -3000, z0: -3000, x1: 3000, z1: 3000, y: 0 }); for (const q of w.meta.ramps || []) { const a = [(q[0][0] + q[1][0]) / 2, q[0][1], (q[0][2] + q[1][2]) / 2], b = [(q[2][0] + q[3][0]) / 2, q[2][1], (q[2][2] + q[3][2]) / 2]; this.col.ramps.push({ a, b, w: Math.hypot(q[1][0] - q[0][0], q[1][2] - q[0][2]) }); }
-    await this.loadVolume(); await this.signs.build();
+    await this.loadVolume(); await this.signs.build(); await this.lods.build(this.zones, this.group);
   }
   envKey(z: string) { if (this.envs.has(z)) return z; const b = z.split(':')[0]; return this.envs.has(b) ? b : 'ext'; }
   private reg(o: THREE.Object3D, zone: string, mat: string) {

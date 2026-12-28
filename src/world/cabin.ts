@@ -1,4 +1,5 @@
 // Aircraft interior: shell, seats, screens and cockpit in the moving frame of whichever aircraft the player is at.
+import { solidLevels } from './lod';
 import * as THREE from 'three';
 import { json, loadAmb, Amb } from '../core/assets';
 import { material, matRow } from '../core/materials';
@@ -71,8 +72,12 @@ export class Cabins {
     for (const [q, c] of this.crewA.entries()) { c.a.on = near && (this.pilotAway < 0 || q !== this.pilotAway + 2); if (c.path) { if (c.wait > 0) { c.wait -= dt; c.a.play(c.clip, .3); } else { const v = .62 * dt * c.dir!; const block = this.inside && Math.abs(l.x - c.x) < .5 && (l.z - c.z) * c.dir! > 0 && Math.abs(l.z - c.z) < 1.3; if (block) c.a.play('stand', .3); else { c.z += v; c.a.play('walk', .3); c.a.rate = .62 / 1.51; c.yaw = c.dir! > 0 ? 0 : Math.PI; if (c.z > c.path[1] || c.z < c.path[0]) { c.dir! *= -1; c.wait = 14; } else if (Math.random() < dt * .10) { c.wait = 3 + Math.random() * 4; c.yaw += (Math.random() < .5 ? 1 : -1) * 1.2; } } } } c.a.frame = e; c.a.x = c.x; c.a.y = c.y || 0; c.a.z = c.z; c.a.yaw = c.yaw; if (!c.path) c.a.play(c.clip, .3); }
   }
   /** `inside`: the player is on board, so the outer skin is hidden and the windows show the world. */
+  /** Seen through the windows from outside, seats and galleys are drawn from their simplified copies. */
+  private fine = new Map<Kind, boolean>(); private detail(v: boolean) {
+    if (this.fine.get(this.kind) === v) return; this.fine.set(this.kind, v); this.group!.traverse(o => { const m = o as THREE.InstancedMesh; if (!m.isInstancedMesh || !m.geometry.index && !m.userData.near) return; const u = m.userData; if (!u.near) { u.near = m.geometry; const l = m.geometry.index!.count > 450 ? solidLevels(m.geometry) : []; u.off = l[l.length - 1]?.geo || m.geometry; } m.geometry = v ? u.near : u.off; });
+  }
   update(dt: number, now: number, eye: THREE.Vector3, inside: boolean, doorOpen: boolean) {
-    if (!this.ac) return; this.inside = inside; const g = this.group!, w = this.walls[this.kind]!; this.ac.setHull(!inside); g.updateMatrixWorld(); G.uCab.value.copy(g.matrixWorld).invert(); w.gap.on = !doorOpen; this.ckOpen += Math.max(-dt * 1.4, Math.min(dt * 1.4, this.ckWant - this.ckOpen)); const u = this.ckOpen; this.doorM[this.kind]!.rotation.y = -u * u * (3 - 2 * u) * 1.7; w.ck.on = u < .5;
+    if (!this.ac) return; this.inside = inside; this.detail(inside); const g = this.group!, w = this.walls[this.kind]!; this.ac.setHull(!inside); g.updateMatrixWorld(); G.uCab.value.copy(g.matrixWorld).invert(); w.gap.on = !doorOpen; this.ckOpen += Math.max(-dt * 1.4, Math.min(dt * 1.4, this.ckWant - this.ckOpen)); const u = this.ckOpen; this.doorM[this.kind]!.rotation.y = -u * u * (3 - 2 * u) * 1.7; w.ck.on = u < .5;
     const tgt = MOOD[this.mood]; LT.setRGB(tgt[0], tgt[1], tgt[2]); this.lamp.lerp(LT, Math.min(1, dt * .8)); this.emit?.color.copy(this.lamp).multiply(WARM).multiplyScalar(2.2); this.age += dt; if (this.age > .4) { this.age = 0; const D = G.uDay.value; if (Math.abs(this.mixD.r - D.r) + Math.abs(this.mixD.b - D.b) + Math.abs(this.mixL.r - this.lamp.r) + Math.abs(this.mixL.b - this.lamp.b) > .015) { this.mixD.copy(D); this.mixL.copy(this.lamp); this.vols[this.kind].mix(D, this.lamp); } }
     this.peopleUpdate(dt, now, eye); this.paintAge += dt; if (inside && this.paintAge > 1) { this.paintAge = 0; for (const k of ['screen_ife', 'screen_map', ...(eye.distanceTo(V.set(0, 1.3, this.data.front + 1).applyMatrix4(g.matrixWorld)) < 7 ? ['screen_pfd', 'screen_nd', 'screen_eicas', 'screen_fms'] : [])]) this.screens[k]?.paint(); }
   }
