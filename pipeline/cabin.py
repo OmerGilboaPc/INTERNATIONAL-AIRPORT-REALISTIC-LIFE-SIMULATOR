@@ -114,6 +114,7 @@ def bulkhead(g, C, s, x0, x1, H, mat, t=.045, X=None):
     sd = 1 if (x1 is None and x0 >= 0) else -1
     if x1 is None: xi = abs(x0); ys = np.linspace(0, H, 12); out = [(sd * (C.x(s, y) + .02), y) for y in ys if C.x(s, y) > xi]; pts = [(sd * xi, 0)] + out + [(sd * xi, out[-1][1])]
     else: pts = [(x0, 0), (x1, 0), (x1, H), (x0, H)]
+    if len(pts) > 4: k = pts[-2]; pts[-1] = (pts[-1][0], k[1])
     for z, n in ((-s + t / 2, 1), (-s - t / 2, -1)): g.poly(mat, [(a, b, z) for a, b in pts], (0, 0, n))
     for (a, b), (c, d) in ((pts[0], pts[-1]), (pts[1], pts[2])) if x1 is not None else ((pts[0], pts[-1]),): e = 1 if a > (0 if x1 is None and sd < 0 else ((x0 + x1) / 2 if x1 is not None else 1e9)) else -1; e = -sd if x1 is None else e; g.quad('metal_white', (a, 0, -s + (t / 2 if e > 0 else -t / 2)), (0, 0, -t if e > 0 else t), (0, d if x1 is None else H, 0))
     if X is not None: xs = [a for a, _ in pts]; X['box'].append([min(xs), -s - t / 2, max(xs), -s + t / 2, H])
@@ -133,11 +134,11 @@ def cabin(g, k):
             ws = [w for w in allw if w - wp / 2 > a + .02 and w + wp / 2 < b - .02 and not any(abs(w - d[0]) < d[1] * .5 + .3 for d in doors) and not any(q0 - .05 < w < q1 + .05 for q0, q1 in ((l[0], l[1]) for l in L['gal'] if l[2] == sd))]; e = a; B = lambda u, v: surf(g, 'ac_liner', np.array([[C.p(s, y, sd) for y in np.linspace(b0, b1, 5)] for s in np.linspace(u, v, max(2, int((v - u) / .5) + 1))]), c(u))
             for w in ws:
                 if w - wp / 2 > e + .001: B(e, w - wp / 2)
-                e = w + wp / 2; hh = (b1 - b0) / 2; an = np.sort(np.concatenate([np.linspace(0, 2 * math.pi, 21)[:-1], [math.atan2(q * hh, r * wp / 2) % (2 * math.pi) for q in (1, -1) for r in (1, -1)]])); ca, sa = np.cos(an), np.sin(an); ou = 1 / np.maximum(np.abs(ca) / (wp / 2), np.abs(sa) / hh); f = lambda kx, ky, q: (np.sign(ca) * np.abs(ca) ** .62 * ww / 2 * kx, np.sign(sa) * np.abs(sa) ** .62 * wh / 2 * ky)
+                e = w + wp / 2; hh = (b1 - b0) / 2; an = np.sort(np.concatenate([np.linspace(0, 2 * math.pi, 37)[:-1], [math.atan2(q * hh, r * wp / 2) % (2 * math.pi) for q in (1, -1) for r in (1, -1)]])); ca, sa = np.cos(an), np.sin(an); ou = 1 / np.maximum(np.abs(ca) / (wp / 2), np.abs(sa) / hh); f = lambda kx, ky, q: (np.sign(ca) * np.abs(ca) ** .62 * ww / 2 * kx, np.sign(sa) * np.abs(sa) ** .62 * wh / 2 * ky)
                 rec = (ca * ou, sa * ou); inn = f(1.42, 1.24, 0); ri = lambda q, o: np.array([C.p(w + u, wy + v, sd, o) for u, v in zip(*q)]); cl = lambda r: np.vstack([r, r[:1]])
                 rows = [ri(rec, C.o), ri([(1 - .55) * p + .55 * q for p, q in zip(rec, inn)], C.o), ri(inn, C.o)]; surf(g, 'ac_liner', np.stack([cl(r) for r in rows]), c(w), closed_v=True); surf(g, 'plastic_white', np.stack([cl(ri(inn, C.o)), cl(ri(f(1.12, 1.06, 0), C.o * .55)), cl(ri(f(1.03, 1.02, 0), C.o * .2))]), np.array(C.p(w, wy, sd, -.9)), closed_v=True)
                 gl = ri(f(1.06, 1.03, 0), C.o * .45); g._emit('glass_cabin', np.vstack([C.p(w, wy, sd, C.o * .45)[None], gl]), np.repeat(np.array([[-sd, 0, 0]], float), len(gl) + 1, 0), np.zeros((len(gl) + 1, 2)), [[0, i + 1, (i + 1) % len(gl) + 1] for i in range(len(gl))])
-                if R.random() < .22: q = R.choice([.25, .4, .4, .7, 1.0]); y1 = wy + wh / 2 * 1.1; y0 = y1 - wh * 1.1 * q; surf(g, 'plastic_white', np.array([[C.p(s, y, sd, C.o * .62) for y in np.linspace(y0, y1, 4)] for s in (w - ww * .62, w + ww * .62)]), c(w)); g.rbox('plastic_white', *(lambda p: (p[0] - .008, p[1], p[2] - .05, p[0] + .008, p[1] + .016, p[2] + .05))(C.p(w, y0, sd, C.o * .7)), .004)
+                if R.random() < .22: q = R.choice([.25, .4, .4, .7, 1.0]); y1 = wy + wh / 2 * 1.1; y0 = y1 - wh * 1.1 * q; surf(g, 'plastic_white', np.array([[C.p(s, y, sd, C.o * .62) for y in np.linspace(y0, y1, 5)] for s in np.linspace(w - ww * .62, w + ww * .62, 6)]), c(w)); g.rbox('plastic_white', *(lambda p: (p[0] - .008, p[1], p[2] - .05, p[0] + .008, p[1] + .016, p[2] + .05))(C.p(w, y0, sd, C.o * .7)), .004)
             if e < b - .001: B(e, b)
         # door surrounds: every exit but the boarding door is closed from the inside
         for i, (ds, dw, dh) in enumerate(doors):
@@ -182,8 +183,15 @@ def cabin(g, k):
         ps = sorted([s0] + [v for q in runs for v in q] + [s1])
         for a, b in zip(ps[::2], ps[1::2]):
             n = max(2, int((b - a) / .8) + 1); yy = np.linspace(top - .02, top + .02, 2); q = [(1.0, top - .01), (.9, top + .06)] if not wide else [(1.0, top - .01), (.92, H - .04), (.80, H + .10)]
-            P = np.array([[(sd * C.x(s, top - .01) * f, y, -s) for f, y in q] + [(sd * f, H - (0 if wide else .0) + (.14 if wide else .0), -s) for f in ((1.6, .8, 0) if wide else (.7, .35, 0))] for s in np.linspace(a, b, n)]); surf(g, 'ac_ceiling', P, (0, .4, -(a + b) / 2)); cove(a, b, 1.95 if wide else .98, H + .02 if wide else H - .075, sd, -1)
+            P = np.array([[(sd * (C.p(s, top)[0] * f + (.004 if f == 1 else 0)), C.p(s, top)[1] - .012 if f == 1 else y, -s) for f, y in q] + [(sd * f, H - (0 if wide else .0) + (.14 if wide else .0), -s) for f in ((1.6, .8, 0) if wide else (.7, .35, 0))] for s in np.linspace(a, b, n)]); surf(g, 'ac_ceiling', P, (0, .4, -(a + b) / 2)); cove(a, b, 1.95 if wide else .98, H + .02 if wide else H - .075, sd, -1)
             for s in np.arange(a + .4, b - .2, .8): g.cyl('emit_soft', sd * (.6 if wide else .3), H + (.128 if wide else -.012), -s, .045, H + (.139 if wide else -.001), 16, caps=True); X['lights'].append([sd * (.6 if wide else .3), H + (.1 if wide else -.04), -s, 1])
+    # ---- closed ends of the bin runs, and headers over the aisles
+    lowp = [(9, Bn + .05), (1.2, Bn + .02), (.96, Bn - .02), (.86, Bn), (.77, Bn + .09), (.71, Bn + .24), (.69, Bn + .56), (.52, H - .03), (.25, H), (0, H + .01)] if not wide else [(9, Bn + .05), (2.1, Bn + .02), (1.78, Bn - .02), (1.66, Bn), (1.55, Bn + .10), (1.48, Bn + .28), (1.45, Bn + .64), (1.25, H + .10), (1.02, H + .13), (.82, H + .10), (.68, Bn + .60), (.67, Bn + .32), (.62, Bn + .16), (.50, Bn + .05), (.36, Bn + .02), (0, Bn + .05)]
+    for a, b in runs:
+        for s, n in ((a, 1), (b, -1)):
+            for sd in (1, -1):
+                pr = [(min(x, C.x(s, Bn + .06) + .03), y) for x, y in lowp]
+                for (x0, y0), (x1, y1) in zip(pr[:-1], pr[1:]): tp = H + (.17 if wide else .06); g.poly('ac_liner', [(sd * x0, y0, -s), (sd * x1, y1, -s), (sd * x1, tp, -s), (sd * x0, tp, -s)], (0, 0, n))
     # ---- partitions, galleys, lavatories
     for a, b, sd, kd in L['gal']:
         face = 1 if a > doors[0][0] and kd != 'closet' else -1
@@ -201,7 +209,7 @@ def cabin(g, k):
             else: xo = min(C.x(a, .3), C.x(b, .3), C.x(a, 2.0), C.x(b, 2.0)) - .005; galley(g, X, H + .02, a, b, kd, min(sd * 1.42, sd * xo), max(sd * 1.42, sd * xo), face)
     if not wide: bulkhead(g, C, 9.72, .34, None, H + .02, 'cab_wood', X=X); bulkhead(g, C, 9.72, -.34, None, H + .02, 'cab_wood', X=X); curtain(g, .30, .56, 9.80, 1.98); curtain(g, -.56, -.30, 9.80, 1.98); bulkhead(g, C, 10.02 - .0, .6, None, 1.0, 'ac_liner') if False else None
     else:
-        for d in L['div']: bulkhead(g, C, d, 1.42, None, H + .02, 'cab_wood', X=X); bulkhead(g, C, d, -1.42, None, H + .02, 'cab_wood', X=X); bulkhead(g, C, d, -.62, .62, H + .02, 'cab_wood', X=X); [curtain(g, q * 1.02 - .40, q * 1.02 - .24, d + .06, 2.05) for q in (1, -1)]; [g.quad01('screen_map', (-.45, 1.05, -d - .0235), (.9, 0, 0), (0, .5, 0))] if False else None; g.rbox('gloss_black', -.44, 1.05, -d - .035, .44, 1.56, -d - .022, .006); g.quad01('screen_map', (.42, 1.065, -d - .0355), (-.84, 0, 0), (0, .48, 0))
+        for d in L['div']: bulkhead(g, C, d, 1.42, None, H + .16, 'cab_wood', X=X); bulkhead(g, C, d, -1.42, None, H + .16, 'cab_wood', X=X); bulkhead(g, C, d, -.62, .62, H + .16, 'cab_wood', X=X); [(curtain(g, q * 1.02 - .40, q * 1.02 - .24, d + .06, 2.05), g.rbox('cab_wood', q * 1.02 - .41, 2.12, -d - .022, q * 1.02 + .41, H + .16, -d + .022, .004)) for q in (1, -1)]; [g.quad01('screen_map', (-.45, 1.05, -d - .0235), (.9, 0, 0), (0, .5, 0))] if False else None; g.rbox('gloss_black', -.44, 1.05, -d - .035, .44, 1.56, -d - .022, .006); g.quad01('screen_map', (.42, 1.065, -d - .0355), (-.84, 0, 0), (0, .48, 0))
     # rear pressure bulkhead with the aft galley, cockpit wall and door
     xb = C.x(s1, .3)
     for sd in (1, -1): bulkhead(g, C, s1, sd * .0001, None, H + (.13 if wide else .01), 'ac_liner')
@@ -260,8 +268,8 @@ def cockpit(g, k, L, C, X):
     # glareshield and main panel
     n = 24; x = np.linspace(-1, 1, n); G = np.array([[(q * pw * (.80 + .2 * t), gy - .02 * t - .05 * abs(q) ** 3 + .015 * math.sin(t * 3), -(g0 + (g1 - .10 * q * q - g0) * t)) for t in np.linspace(0, 1, 6)] for q in x]); surf(g, 'cock_dark', G, (0, 9, -g1)); E = G[:, -1]; lip = np.stack([E, E + V(0, -.035, -.012), E + V(0, -.05, .02), E + V(0, -.045, .12)], 1); surf(g, 'cock_dark', lip, (0, gy - .3, -g1 - 1))
     py0, py1 = f0 + .34, gy - .055; tl = .28
-    with g.at(0, py0, -g1 + .03, 0, -tl):
-        h = (py1 - py0) / math.cos(tl); g.rbox('cock_panel', -pw * .92, 0, -.05, pw * .92, h, 0, .01); d = h * .70; w = d * 1.32; y = h * .22
+    with g.at(0, py0, -g1, math.pi, -tl):
+        h = (py1 - py0) / math.cos(tl) + .02; g.rbox('cock_panel', -pw * .92, 0, -.05, pw * .92, h, 0, .01); d = h * .70; w = d * 1.32; y = h * .22
         for x, m in ((-sx - w * .53, 'screen_pfd'), (-sx + w * .53, 'screen_nd'), (sx - w * .53, 'screen_nd'), (sx + w * .53, 'screen_pfd')): x = max(-pw * .92 + w / 2 + .02, min(pw * .92 - w / 2 - .02, x)); g.rbox('metal_black', x - w / 2 - .012, y - .012, 0, x + w / 2 + .012, y + d + .012, .008, .004); g.quad01(m, (x - w / 2, y, .0085), (w, 0, 0), (0, d, 0))
         c = 2 * (sx - w * 1.10); 
         if c > .16: g.rbox('metal_black', -c / 2, y - .012, 0, c / 2, y + d + .012, .008, .004); g.quad01('screen_eicas', (-c / 2 + .012, y, .0085), (c - .024, 0, 0), (0, d, 0))
@@ -278,7 +286,7 @@ def cockpit(g, k, L, C, X):
     pz0, pz1 = -ss - .10, -g1 + .06; ph = f0 + .50; g.rbox('cock_panel', -.19, f0, pz0, .19, ph, pz1, .02)
     with g.at(0, ph, 0):
         L_ = pz1 - pz0; a = pz1 - .06
-        for sd in (-1, 1): g.rbox('gloss_black', sd * .095 - .075, 0, a - .17, sd * .095 + .075, .006, a, .003); g.quad01('screen_fms', (sd * .095 - .066, .0065, a - .01), (.132, 0, 0), (0, 0, -.10)); [g.rbox('plastic_grey', sd * .095 - .066 + i * .022, .006, a - .16 + j * .015, sd * .095 - .05 + i * .022, .010, a - .149 + j * .015, .001) for i in range(6) for j in range(3)]
+        for sd in (-1, 1): g.rbox('gloss_black', sd * .095 - .075, 0, a - .17, sd * .095 + .075, .006, a, .003); g.quad01('screen_fms', (sd * .095 + .066, .0065, a - .11), (-.132, 0, 0), (0, 0, .10)); [g.rbox('plastic_grey', sd * .095 - .066 + i * .022, .006, a - .16 + j * .015, sd * .095 - .05 + i * .022, .010, a - .149 + j * .015, .001) for i in range(6) for j in range(3)]
         m = a - .33; g.rbox('metal_black', -.12, 0, m - .12, .12, .03, m + .12, .012)
         for sd in (-1, 1): g.rod('aluminium', (sd * .035, .0, m), (sd * .035, .15, m + .05), .009, 8); g.rbox('plastic_white', sd * .035 - .03, .14, m + .025, sd * .035 + .03, .18, m + .085, .012)
         g.rod('aluminium', (.10, 0, m - .02), (.10, .09, m - .05), .007, 8); g.rbox('plastic_white', .08, .085, m - .065, .12, .105, m - .035, .006); g.rod('aluminium', (-.10, 0, m), (-.10, .08, m - .06), .007, 8); g.rbox('plastic_grey', -.12, .075, m - .08, -.08, .10, m - .045, .006)
@@ -310,7 +318,7 @@ def write(g, X, ao=None):
         d = b.cat()
         if ao is not None and (zone, mat) in ao: d['c'] = np.repeat(ao[(zone, mat)][:, None], 3, 1)
         ms.append((f'{zone}|{mat}', mat, d))
-    os.makedirs(TMP, exist_ok=True); write_glb(TMP + '/cabin.glb', ms); json.dump(X, open(OUT + '/cabin.json', 'w'), separators=(',', ':'), default=float); t = {}
+    import mats; mats.export(ROOT + '/src/data/materials.json'); os.makedirs(TMP, exist_ok=True); write_glb(TMP + '/cabin.glb', ms); json.dump(X, open(OUT + '/cabin.json', 'w'), separators=(',', ':'), default=float); t = {}
     for m in ms: z = m[0].split('|')[0]; t[z] = t.get(z, 0) + len(m[2]['i']) // 3
     print('tris', t, 'seats', {k: len(v['seats']) for k, v in X.items()}); subprocess.run(['node', ROOT + '/pipeline/tools/pack.mjs', TMP + '/cabin.glb', OUT + '/cabin.amb'], check=True)
 if __name__ == '__main__':

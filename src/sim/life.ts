@@ -126,6 +126,8 @@ export class Life {
     const c = this.nav.grid(L2).near(a.x, a.z); if (c >= 0) { a.x = this.nav.grid(L2).cx(c); a.z = this.nav.grid(L2).cz(c); } a.cx = a.x; a.cz = a.z; a.gen = this.departure(a, f, stage); if (R() < .24) { const b = this.passenger(f); b.bag = b.trolley ? -1 : b.bag > 0 ? 2 : -1; b.place(a.x + .8, a.y, a.z, a.yaw); b.gen = this.companion(b, a); } return a;
   }
   booting = true;
+  /** Start over at another time of day, for time jumps. */
+  reset(now: number) { for (const a of [...this.all]) this.remove(a); for (const q of this.queues.values()) q.list.length = 0; for (const l of Object.values(this.pts)) for (const p of l) p.used = false; for (const d of this.desks) { d.cust = null; d.agent = undefined; } this.laneBusy.fill(null); this.archBusy.fill(null); this.items.length = this.jobs.length = 0; this.plans.clear(); this.booting = true; this.populate(now); }
   populate(now: number) { this.now = now; this.hire(); this.schedule(); this.booting = false; for (let i = 0; i < 12 * this.scale; i++) { const a = this.passenger(null); a.place(rand(-40, 40), 0, rand(22, 40)); a.gen = (function* (T: Life): Script { for (let k = 0; k < 6; k++) yield* T.leisure(a, false, 60); yield* T.exit(a); })(this); } }
   private schedule() {
     for (let g = 0; g < 5; g++) for (const t of [currentTurn(g, this.now), nextTurn(g, this.now)]) { const key = t.k * 8 + g; if (this.plans.has(key)) continue; const n = Math.round((t.wide ? 26 : 18) * this.scale); const l = Array.from({ length: n }, () => ({ t: t.out.est - rand(52, 96), f: t.out })); this.plans.set(key, l); }

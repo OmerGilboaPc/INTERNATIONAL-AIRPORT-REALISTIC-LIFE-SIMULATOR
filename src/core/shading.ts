@@ -80,6 +80,9 @@ vec3 volume(vec3 n){
 }
 #ifdef USE_ENVMAP
 vec3 envBox(vec3 r){   // parallax corrected lookup inside the probe box
+#ifdef CABIN
+  { vec3 lp = (uCab * vec4(vWPos, 1.)).xyz; r = mat3(uCab) * r; vec3 a = (uEnvMax - lp) / r, b = (uEnvMin - lp) / r; vec3 m = max(a, b); return normalize(lp + r * max(min(min(m.x, m.y), m.z), .05) - uEnvPos); }
+#endif
   vec3 a = (uEnvMax - vWPos) / r, b = (uEnvMin - vWPos) / r; vec3 m = max(a, b); float d = min(min(m.x, m.y), m.z);
   bool inside = all(greaterThan(vWPos, uEnvMin - .4)) && all(lessThan(vWPos, uEnvMax + .4));
   return inside ? normalize(vWPos + r * max(d, .05) - uEnvPos) : r;

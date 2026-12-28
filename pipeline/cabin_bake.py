@@ -17,7 +17,7 @@ def occlude(S, ob, spp):
     me = ob.data; c = me.color_attributes.new('ao', 'FLOAT_COLOR', 'CORNER'); me.color_attributes.active_color = c; S.mode('lamp'); S.s.world.light_settings.distance = .55; S.s.cycles.samples = spp
     for o in S.s.collection.objects: o.select_set(False)
     ob.select_set(True); bpy.context.view_layer.objects.active = ob; bpy.ops.object.bake(type='AO', target='VERTEX_COLORS')
-    n = len(me.loops); a = np.empty(n * 4, np.float32); c.data.foreach_get('color', a); v = np.empty(n, np.int32); me.loops.foreach_get('vertex_index', v); s = np.bincount(v, a[::4], len(me.vertices)); k = np.bincount(v, minlength=len(me.vertices)); return s / np.maximum(k, 1)
+    n = len(me.loops); a = np.empty(n * 4, np.float32); c.data.foreach_get('color', a); v = np.empty(n, np.int32); me.loops.foreach_get('vertex_index', v); s = np.bincount(v, a[::4], len(me.vertices)); k = np.bincount(v, minlength=len(me.vertices)); return .30 + .70 * s / np.maximum(k, 1)
 def bake(spp=48):
     t = time.time(); g, X = make(); ao = {}; put = lambda zone, l, a: [ao.__setitem__((zone, m), a[o:o + len(d['p'])]) for (m, d), o in zip(l, np.cumsum([0] + [len(d['p']) for _, d in l]))]; which = sys.argv[2] if len(sys.argv) > 2 else 'nw'
     protos = sorted({z for z, _, _ in g.bufs} - {'n', 'w', 'nc', 'wc'})
