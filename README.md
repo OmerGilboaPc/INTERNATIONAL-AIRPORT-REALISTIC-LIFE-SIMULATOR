@@ -10,6 +10,7 @@ A free-roam 3D airport that runs in the browser. Walk through a working terminal
 |---|---|
 | ![Apron](docs/apron.jpg) | ![Gates](docs/gates.jpg) |
 | ![Lounge](docs/lounge.jpg) | ![Night](docs/night.jpg) |
+| ![Restaurant](docs/restaurant.jpg) | ![Café](docs/cafe.jpg) |
 
 ## What you can do
 
