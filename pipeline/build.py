@@ -86,9 +86,9 @@ def scene(W, A, ph):
         g = np.array([[-500, -.05, 500], [500, -.05, 500], [500, -.05, -500], [-500, -.05, -500]], float); S.obj(S.mesh('ground', g, [0, 1, 2, 0, 2, 3], [('concrete_apron', 0, 2)]))
     S.lamps(W.lights); S.sun((.25, .62, .74)); return S, targets
 
-def probe_object(S):
+def probe_object(S, vol=None):
     """Tiny cubes, one lightmap texel per face, hidden from every ray so they never shadow anything."""
-    o, d, n = VOL['o'], VOL['d'], VOL['n']; X = np.stack(np.meshgrid(*(o[k] + d[k] * np.arange(n[k]) for k in range(3)), indexing='ij'), -1).reshape(-1, 3); N = len(X); TW = 768; TH = int(math.ceil(N * 6 / TW)); r = .002
+    vol = vol or VOL; o, d, n = vol['o'], vol['d'], vol['n']; X = np.stack(np.meshgrid(*(o[k] + d[k] * np.arange(n[k]) for k in range(3)), indexing='ij'), -1).reshape(-1, 3); N = len(X); TW = 768; TH = int(math.ceil(N * 6 / TW)); r = .002
     ax = np.array([[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], float); P = []; U = []
     a1 = np.array([[0, 1, 0], [0, 0, 1], [0, 0, 1], [1, 0, 0], [1, 0, 0], [0, 1, 0]], float); a2 = np.cross(ax, a1)
     t = np.arange(N * 6).reshape(N, 6); cu, cv = t % TW, t // TW
@@ -118,20 +118,23 @@ def encode(a):
         for nm, v in (('day', L('sky') + SUN * L('sun') * 3), ('lamp', L('lamp'))):
             v = np.nan_to_num(v); e = np.sqrt(np.clip(v[::-1], 0, R) / R) * 255; e += np.random.default_rng(1).uniform(-.5, .5, e.shape); im = Image.fromarray(np.clip(np.round(e), 0, 255).astype(np.uint8)); im.save(f'{OUT}/lm{pg}_{nm}.webp', quality=90, method=6); rep[f'{pg}{nm}'] = [round(float(np.percentile(v, q)), 3) for q in (50, 90, 99)]
         pg += 1
-    n = VOL['n']; buf = []
-    for v in (lambda w: np.load(f'{TMP}/pr_{w}.npy'),):
-        for nm, E in (('day', v('sky') + SUN * v('sun') * 3), ('lamp', v('lamp'))):
-            E = np.nan_to_num(E).reshape(*n, 6, 3); bad = E.sum((3, 4)) < .004 * 18; 
-            for _ in range(6):      # grow valid light into probes buried in slabs and walls
-                if not bad.any(): break
-                acc = np.zeros_like(E); cnt = np.zeros(E.shape[:3])
-                for ax in range(3):
-                    for s in (-1, 1): ok = ~np.roll(bad, s, ax); acc += np.roll(E, s, ax) * ok[..., None, None]; cnt += ok
-                fix = bad & (cnt > 0); E[fix] = (acc[fix] / cnt[fix][:, None, None]); bad &= ~fix
-            c0 = E.mean(3); c1 = np.stack([(E[..., 0, :] - E[..., 1, :]) / 2, (E[..., 2, :] - E[..., 3, :]) / 2, (E[..., 4, :] - E[..., 5, :]) / 2], 3)   # x y z
-            q0 = np.round(np.sqrt(np.clip(c0, 0, R) / R) * 255).astype(np.uint8); q1 = np.round(np.clip(c1 / np.maximum(c0[..., None, :], 1e-4), -1, 1) * 127 + 128).astype(np.uint8); buf += [q0, q1[..., 0, :], q1[..., 1, :], q1[..., 2, :]]
+    encode_volume(VOL['n'], lambda w: np.load(f'{TMP}/pr_{w}.npy'), OUT + '/probes.bin'); print('encoded', pg, 'pages', rep)
+
+def encode_volume(n, v, path):
+    """Ambient cubes -> L0 plus a directional term per axis, 8 bit, two light sets. v(set) gives (N, 6, 3) irradiance."""
+    R = 4.0; buf = []
+    for E in (v('sky') + SUN * v('sun') * 3, v('lamp')):
+        E = np.nan_to_num(E).reshape(*n, 6, 3); bad = E.sum((3, 4)) < .004 * 18
+        for _ in range(6):      # grow valid light into probes buried in slabs and walls
+            if not bad.any(): break
+            acc = np.zeros_like(E); cnt = np.zeros(E.shape[:3])
+            for ax in range(3):
+                for s in (-1, 1): ok = ~np.roll(bad, s, ax); acc += np.roll(E, s, ax) * ok[..., None, None]; cnt += ok
+            fix = bad & (cnt > 0); E[fix] = (acc[fix] / cnt[fix][:, None, None]); bad &= ~fix
+        c0 = E.mean(3); c1 = np.stack([(E[..., 0, :] - E[..., 1, :]) / 2, (E[..., 2, :] - E[..., 3, :]) / 2, (E[..., 4, :] - E[..., 5, :]) / 2], 3)   # x y z
+        q0 = np.round(np.sqrt(np.clip(c0, 0, R) / R) * 255).astype(np.uint8); q1 = np.round(np.clip(c1 / np.maximum(c0[..., None, :], 1e-4), -1, 1) * 127 + 128).astype(np.uint8); buf += [q0, q1[..., 0, :], q1[..., 1, :], q1[..., 2, :]]
     data = np.stack(buf, 0).transpose(0, 3, 2, 1, 4)     # set, z, y, x, rgb (x fastest, then y, then z)
-    open(OUT + '/probes.bin', 'wb').write(gzip.compress(data.tobytes(), 9)); print('encoded', pg, 'pages', rep, 'probes', data.shape, os.path.getsize(OUT + '/probes.bin') // 1000, 'kB')
+    open(path, 'wb').write(gzip.compress(data.tobytes(), 9)); print('volume', data.shape, os.path.getsize(path) // 1000, 'kB')
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(); ap.add_argument('cmd'); ap.add_argument('--ph'); ap.add_argument('--quality', type=float, default=1); ap.add_argument('--spp', type=int, default=64); ap.add_argument('--sets', default='lamp,sky,sun'); ap.add_argument('--pages', default=''); ap.add_argument('--probes', action='store_true')

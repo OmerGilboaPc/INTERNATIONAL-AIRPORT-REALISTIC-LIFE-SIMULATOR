@@ -57,6 +57,14 @@ def escalator(W, x_top, z, y0=0, y1=L2, dirx=1, up=True, name='e'):
         W.meta.setdefault('escalators', []).append(dict(name=name, a=P(xb, 0, 0), b=P(0, H, 0), f=f, up=up))
         W.meta.setdefault('ramps', []).append([P(xb, 0, -.53), P(xb, 0, .53), P(0, H, .53), P(0, H, -.53)])
 
+def infill(W, x_top, z0, z1, y0=0, y1=L2):
+    """Metal closing strip between neighbouring escalators, following the balustrade bases."""
+    H = y1 - y0; run = H / math.tan(math.radians(30)); xb = -run; f = 1.6; w = z1 - z0
+    with W.at(x_top, y0, z0):
+        top = [(xb - f, 0), (xb - f, .3), (xb - .1, .3), (-.1, H + .3), (f, H + .3), (f, H)]
+        for (a, b), (c, d) in zip(top[:-1], top[1:]): W.poly('steel', [(a, b, 0), (a, b, w), (c, d, w), (c, d, 0)], (-(d - b) or 0, (c - a), 0) if c - a else ((-1 if d > b else 1), 0, 0))
+        W.poly('panel_white', [(xb + .35, -.02, 0), (.2, H - .72, 0), (.2, H - .72, w), (xb + .35, -.02, w)], (.5, -.866, 0))
+
 def stairs(W, x_top, z, w, y0=0, y1=L2, dirx=1):
     H = y1 - y0; n = 36; run = H / math.tan(math.radians(30)); r = H / n; t = run / n
     with W.at(x_top, y0, z, 0 if dirx > 0 else math.pi):
@@ -108,7 +116,7 @@ def hall(W):
         # void edges
         for a, b, c, d in ((-52.2, 10, -42.6, 10), (-52.2, 16.6, -42.6, 16.6), (-52.2, 10, -52.2, 16.6)): W.balustrade(a, y, b, c, d)
         for q in ((-52.2, 10, -42.6, 10), (-42.6, 16.6, -52.2, 16.6), (-52.2, 16.6, -52.2, 10), (-42.6, 10, -42.6, 16.6)): W.quad('panel_white', (q[0], y - 1.1, q[1]), (q[2] - q[0], 0, q[3] - q[1]), (0, 1.1, 0), 5, two=False)
-        escalator(W, -42.6, 11.1, dirx=1, up=True, name='hall-up'); escalator(W, -42.6, 13.0, dirx=1, up=False, name='hall-down'); stairs(W, -42.6, 15.3, 2.0, dirx=1)
+        escalator(W, -42.6, 11.1, dirx=1, up=True, name='hall-up'); escalator(W, -42.6, 13.0, dirx=1, up=False, name='hall-down'); stairs(W, -42.6, 15.3, 2.0, dirx=1); [infill(W, -42.6, a, b) for a, b in ((10.02, 10.32), (11.88, 12.22), (13.78, 14.28))]
         elevator(W, -38.6, 9.35, 0, 'L1'); elevator(W, -35.8, 9.35, 0, 'L2')
         # roof: timber slats along z following the wave, skylights at the crests
         sky = [-48, -24, 0, 24, 48]
@@ -148,7 +156,7 @@ def hall(W):
             W.glazing(*a, y, y + 10.5, 3, 3.5, fin=.4)
         for s in (-1, 1): side_top(W, s * 60, y + 10.5)
         # north wall: stone below, timber fins above, big board
-        W.wall(-60, 8, 60, 8, y, y + 5.2, 'stone_wall', None, .3, op=[(30.6, 32.0, 2.15), (36, 76, 4.2)], lm=6, reveal='steel', skirt='metal_black')
+        W.wall(-60, 8, 60, 8, y, y + 5.2, None, 'stone_wall', .3, op=[(30.6, 32.0, 2.15), (36, 76, 4.2)], lm=6, reveal='steel', skirt='metal_black')
         W.quad('stone_wall', (-60, y + 5.2, 8.15), (120, 0, 0), (0, 5.6, 0), 0) if False else None
         for a in range(-60, 60, 40): W.quad('panel_white', (a, y + 5.2, 8.12), (40, 0, 0), (0, 9.0, 0), 5)
         for x in np.arange(-59.6, 60, .8):
@@ -418,7 +426,7 @@ def concourse(W):
     with W.z('concE'):
         for a, b, c, d in ((68.4, -28, 78, -28), (68.4, -32.1, 78, -32.1), (68.4, -32.1, 68.4, -28)): W.balustrade(a, y, b, c, d)
         for q in ((68.4, -32.1, 78, -32.1), (78, -28, 68.4, -28), (68.4, -28, 68.4, -32.1), (78, -32.1, 78, -28)): W.quad('panel_white', (q[0], y - 1.1, q[1]), (q[2] - q[0], 0, q[3] - q[1]), (0, 1.1, 0), 5)
-        escalator(W, 78, -31.05, dirx=1, up=False, name='arr-down'); escalator(W, 78, -29.1, dirx=1, up=True, name='arr-up'); elevator(W, 63.6, -27.4, math.pi, 'L3')
+        escalator(W, 78, -31.05, dirx=1, up=False, name='arr-down'); escalator(W, 78, -29.1, dirx=1, up=True, name='arr-up'); [infill(W, 78, a, b) for a, b in ((-32.08, -31.83), (-30.27, -29.88), (-28.32, -28.02))]; elevator(W, 63.6, -27.4, math.pi, 'L3')
         W.rbox('gloss_black', 72, y + 3.3, -32.6, 78.6, y + 3.95, -32.45, .015); W.sign('way', (78.4, y + 3.34, -32.61), (-6.2, 0, 0), (0, .56, 0), t='arrivals')
         for q in (72.6, 78): W.rod('steel', (q, y + 3.95, -32.5), (q, conc_y(q, -32.5), -32.5), .014, 6)
     with W.z('concW'):   # travelators
@@ -574,7 +582,7 @@ def backstage(W):
     with W.z('staff'):
         # corridor from the hall to the staff lift
         W.slab('floor_resin', -30.6, -14, -27.2, 7.85, y, (), 9); W.walkable(-30.6, -14, -27.2, 8, y, 1); ceiling_flat(W, -30.6, -14, -27.2, 7.85, C, 'ceiling_white')
-        W.wall(-27.2, -14, -27.2, 7.85, y, C, 'paint_grey', None, .2, lm=6); W.wall(-30.6, 7.85, -30.6, -14, y, C, 'paint_grey', 'plaster', .2, op=[(4.0, 5.1, 2.1), (14.5, 15.6, 2.1)], lm=6); W.wall(-30.6, -14, -27.2, -14, y, C, 'paint_grey', None, .2, lm=6); W.quad('paint_grey', (-27.2, y, 7.84), (-3.4, 0, 0), (0, 3, 0), 6) if False else None
+        W.wall(-27.2, -14, -27.2, 7.85, y, C, 'paint_grey', None, .2, lm=6); W.wall(-30.6, 7.85, -30.6, -14, y, C, 'paint_grey', 'plaster', .2, op=[(4.0, 5.1, 2.1), (14.5, 15.6, 2.1)], lm=6); W.wall(-30.6, -14, -27.2, -14, y, C, None, 'paint_grey', .2, lm=6); W.quad('paint_grey', (-27.2, y, 7.84), (-3.4, 0, 0), (0, 3, 0), 6) if False else None
         for z in (-10, -5, 0, 5): strip(W, -29.0, C - .004, z - .6, -28.8, z + .6, 'emit_cool', 70, COOL)
         W.box('paint_yellow', -30.49, y + 1.0, -14, -30.485, y + 1.12, 7.8, faces='X') if False else None
         door(W, -28.7, 8, y, 0, 1.3, 2.1, 'swing', 'STAFF ONLY', 'metal_white', staff=True); W.sign('plate', (-27.9, y + 1.4, 8.16), (.34, 0, 0), (0, .34, 0), t='STAFF ONLY')

@@ -1,8 +1,9 @@
 // Loads the built airport: static architecture, instanced props, lightmaps, irradiance volume, probes and collision.
 import * as THREE from 'three';
-import { bytes, gunzip, json, loadAmb, tex, Amb } from '../core/assets';
+import { json, loadAmb, tex, Amb } from '../core/assets';
 import { G, makeEnv, ZoneEnv } from '../core/shading';
 import { bindEnv, material, setTextureInfo } from '../core/materials';
+import { Volume } from '../core/volume';
 import { Collide } from './collide';
 import { Signs } from './signs';
 
@@ -16,7 +17,7 @@ const PROBES: Record<string, [number[], number[], number[]]> = {   // position, 
   concW: [[-78, 8.8, -35], [-110, 6, -46], [-44, 14, -26]], concC: [[0, 8.8, -34], [-44, 6, -46], [44, 14, -26]], concE: [[84, 8.8, -36], [44, 6, -46], [110, 14, -26]], arr: [[0, 2.4, 28], [-60, 0, 8], [60, 4.7, 44]], bag: [[14, 2.4, -14], [-26.5, 0, -34], [40, 4.5, 18]], staff: [[-38, 7.8, 1], [-46, 6, -14], [-27.2, 9, 8]], bhs: [[-42, 3.2, -18], [-60, 0, -46], [-26.5, 5, 8]],
 };
 export class Airport {
-  data!: WorldData; group = new THREE.Group(); envs = new Map<string, ZoneEnv>(); col = new Collide(); zones = new Map<string, THREE.Object3D[]>(); protos = new Map<string, Amb[]>(); signs!: Signs; private vol!: { n: number; day: Float32Array; lamp: Float32Array; dir: [Float32Array, Float32Array]; a: THREE.Data3DTexture; b: THREE.Data3DTexture; A: Uint16Array; B: Uint16Array };
+  data!: WorldData; group = new THREE.Group(); envs = new Map<string, ZoneEnv>(); col = new Collide(); zones = new Map<string, THREE.Object3D[]>(); protos = new Map<string, Amb[]>(); signs!: Signs; private vol!: Volume;
   async load() {
     const [w, st, pr, mean, ph] = await Promise.all([json<WorldData>('world/world.json'), loadAmb('world/static.amb'), loadAmb('world/props.amb'), json('tex/mean.json'), json('ph/ph.json')]); this.data = w; setTextureInfo(mean, ph); for (const z of [...Object.keys(PROBES), 'ext']) this.envs.set(z, makeEnv()); this.signs = new Signs(this);
     const lms = Array.from({ length: w.atlas.pages }, (_, i) => { const f = (n: string) => { const t = tex(`world/lm${i}_${n}.webp`, { full: true }); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.anisotropy = 1; return t; }; return { day: f('day'), lamp: f('lamp') }; });
@@ -40,21 +41,11 @@ export class Airport {
   }
   /** Break large outdoor sets into tiles so the frustum can reject them. */
   private split(zone: string, name: string, rows: number[]) { const t = new Map<string, number[]>(), S = 320; for (let i = 0; i < rows.length; i += 7) { const k = Math.floor(rows[i] / S) + ',' + Math.floor(rows[i + 2] / S); let l = t.get(k); if (!l) t.set(k, l = []); l.push(...rows.slice(i, i + 7)); } const out: THREE.InstancedMesh[] = []; for (const l of t.values()) for (let i = 0; i < l.length; i += 7 * 60) out.push(...this.instances(zone, name, l.slice(i, i + 7 * 60))); return out; }
-  private async loadVolume() {
-    const v = this.data.vol, d = await gunzip(await bytes('world/probes.bin')); const n = v.n[0] * v.n[1] * v.n[2]; const rd = (o: number) => { const f = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) f[i] = d[o * n * 3 + i]; return f; };
-    const sq = (f: Float32Array) => { for (let i = 0; i < f.length; i++) { const x = f[i] / 255; f[i] = x * x * 4; } return f; }; const day = sq(rd(0)), lamp = sq(rd(4));
-    const dir = (b: number, c0: Float32Array) => { const o = new Float32Array(n * 3); for (let a = 0; a < 3; a++) { const c = rd(b + 1 + a); for (let i = 0; i < n; i++) { const L = c0[i * 3] * .2126 + c0[i * 3 + 1] * .7152 + c0[i * 3 + 2] * .0722; const s = (c[i * 3] - 128) / 127 * c0[i * 3] * .2126 + (c[i * 3 + 1] - 128) / 127 * c0[i * 3 + 1] * .7152 + (c[i * 3 + 2] - 128) / 127 * c0[i * 3 + 2] * .0722; o[i * 3 + a] = L > 0 ? s : 0; } } return o; };
-    const mk = () => { const A = new Uint16Array(n * 4); const t = new THREE.Data3DTexture(A as any, v.n[0], v.n[1], v.n[2]); t.type = THREE.HalfFloatType; t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; return { A, t }; }; const a = mk(), b = mk();
-    // stored z, y, x -> texture x fastest, y, z
-    this.vol = { n, day, lamp, dir: [dir(0, day), dir(4, lamp)], a: a.t, b: b.t, A: a.A, B: b.A }; G.uVolA.value = a.t; G.uVolB.value = b.t; G.uVolN.value.set(v.n[0], v.n[1], v.n[2]); G.uVolMin.value.set(v.o[0], v.o[1], v.o[2]); G.uVolSize.value.set(v.d[0] * (v.n[0] - 1), v.d[1] * (v.n[1] - 1), v.d[2] * (v.n[2] - 1));
-  }
+  private async loadVolume() { this.vol = await new Volume(this.data.vol).load('world/probes.bin'); for (const k of ['uVolA', 'uVolB', 'uVolN', 'uVolMin', 'uVolSize'] as const) G[k].value = this.vol.U[k].value as any; }
   /** Blend both baked light sets into the volume for the current hour. */
-  mixVolume() {
-    const { n, day, lamp, dir, A, B, a, b } = this.vol, D = G.uDay.value, L = G.uLamp.value, H = THREE.DataUtils.toHalfFloat; const dc = [D.r, D.g, D.b], lc = [L.r, L.g, L.b]; const dl = D.r * .2126 + D.g * .7152 + D.b * .0722, ll = L.r * .2126 + L.g * .7152 + L.b * .0722;
-    for (let i = 0; i < n; i++) { let lum = 0; for (let c = 0; c < 3; c++) { const x = day[i * 3 + c] * dc[c] + lamp[i * 3 + c] * lc[c]; A[i * 4 + c] = H(x); lum += x * [.2126, .7152, .0722][c]; } A[i * 4 + 3] = 15360; for (let c = 0; c < 3; c++) { const s = (dir[0][i * 3 + c] * dl + dir[1][i * 3 + c] * ll) / (lum + 1e-4); B[i * 4 + c] = H(Math.max(0, Math.min(1, s * .5 + .5))); } B[i * 4 + 3] = 15360; } a.needsUpdate = b.needsUpdate = true;
-  }
+  mixVolume() { this.vol.mix(G.uDay.value, G.uLamp.value); }
   /** Mean irradiance at a point, used to normalise probe reflections. */
-  irradiance(p: number[]) { const v = this.data.vol; const i = [0, 1, 2].map(k => Math.max(0, Math.min(v.n[k] - 1, Math.round((p[k] - v.o[k]) / v.d[k])))); const q = i[0] + v.n[0] * (i[1] + v.n[1] * i[2]); const F = THREE.DataUtils.fromHalfFloat; const A = this.vol.A; return F(A[q * 4]) * .2126 + F(A[q * 4 + 1]) * .7152 + F(A[q * 4 + 2]) * .0722; }
+  irradiance(p: number[]) { return this.vol.at(p); }
 
   // ---- reflection probes
   private cube?: THREE.WebGLCubeRenderTarget; private cubeCam?: THREE.CubeCamera; private pm?: THREE.PMREMGenerator; private queue: string[] = []; private olds: THREE.WebGLRenderTarget[] = []; private rts = new Map<string, THREE.WebGLRenderTarget>();
@@ -74,8 +65,8 @@ export class Airport {
     for (const [k, l] of this.zones) { const b = k.split(':')[0]; let v = true;
       if (b.startsWith('ext')) v = true;
       else if (ext) v = b === 'hall' || b.startsWith('conc') || b === 'arr' || b === 'bhs' || (b === 'shop' && z < -40);
-      else if (low) v = b === 'arr' ? cz === 'arr' || cz === 'bag' : b === 'bag' ? cz === 'bag' || cz === 'arr' || (cz === 'bhs' && x > -34) : b === 'bhs' ? cz === 'bhs' || (cz === 'bag' && x < -18) : b === 'hall' ? cz === 'arr' && nearHallVoid : b === 'concE' ? cz === 'bag' && nearConcVoid : false;
-      else v = b === 'arr' ? nearHallVoid && !air : b === 'bag' ? nearConcVoid : b === 'bhs' ? false : b === 'staff' ? cz === 'staff' || (cz === 'hall' && Math.abs(x + 28.7) < 14 && z < 22) : b === 'lounge' ? cz === 'lounge' || cz === 'hall' || (cz === 'duty' && x > 8) : b === 'shop' ? air && cz !== 'lounge' : b === 'duty' ? cz !== 'staff' && (air || Math.abs(x) < 34) : b.startsWith('conc') ? air || cz === 'sec' : b === 'hall' ? !air || cz === 'lounge' || cz === 'sec' : b === 'sec' ? cz !== 'staff' : true;
+      else if (low) v = b === 'arr' ? cz === 'arr' || cz === 'bag' : b === 'bag' ? cz === 'bag' || cz === 'arr' || (cz === 'bhs' && x > -34) : b === 'bhs' ? cz === 'bhs' || cz === 'bag' : b === 'hall' ? cz === 'arr' && nearHallVoid : b === 'concE' ? cz === 'bag' && nearConcVoid : false;
+      else v = b === 'arr' ? nearHallVoid && !air : b === 'bag' ? nearConcVoid : b === 'bhs' ? false : b === 'staff' ? cz === 'staff' || cz === 'hall' || cz === 'sec' || (cz === 'duty' && x < 0) : b === 'lounge' ? cz === 'lounge' || cz === 'hall' || (cz === 'duty' && x > 8) : b === 'shop' ? air && cz !== 'lounge' : b === 'duty' ? cz !== 'staff' && (air || Math.abs(x) < 34) : b.startsWith('conc') ? air || cz === 'sec' : b === 'hall' ? !air || cz === 'lounge' || cz === 'sec' : b === 'sec' ? cz !== 'staff' : true;
       if ((l[0] as any)._v !== v) { (l[0] as any)._v = v; for (const o of l) o.visible = v; } }
     return cz;
   }

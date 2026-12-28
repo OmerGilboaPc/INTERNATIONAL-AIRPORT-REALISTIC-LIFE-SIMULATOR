@@ -47,7 +47,8 @@ class World(Geo):
                     else: self.quad(mat, (a, y, z), (b - a, 0, 0), (0, 0, c0 - z), lm)
                 z = max(z, c1)
     def wall(self, x0, z0, x1, z1, y0, y1, mat, mat2=None, t=.24, op=(), lm=5, reveal=None, col=True, ends=True, skirt=None):
-        """Straight wall centred on the line. mat faces the left side of the direction (x0,z0)->(x1,z1), mat2 the right. op: (s0, s1, height[, sill]) openings."""
+        """Straight wall centred on the line. For walls along x, mat faces the left side of the direction (x0,z0)->(x1,z1) and mat2 the right; walls along z are the other way round. op: (s0, s1, height[, sill]) openings."""
+        if abs(z1 - z0) > abs(x1 - x0): mat, mat2 = mat2, mat
         L = math.hypot(x1 - x0, z1 - z0); a = math.atan2(-(z1 - z0), x1 - x0); reveal = reveal or mat or mat2; ends = ends and reveal; H = y1 - y0; ops = sorted([(o[0], o[1], o[2], o[3] if len(o) > 3 else 0) for o in op])
         with self.at(x0, y0, z0, a):
             for side, mt in ((-1, mat), (1, mat2)):

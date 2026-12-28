@@ -18,6 +18,7 @@ export const G = {
   uFog: { value: new THREE.Vector4(0.6, 0.7, 0.8, 0.00012) },
   uFogSun: { value: new THREE.Vector4(1, 0.8, 0.6, 0) }, uSunDir: { value: new THREE.Vector3(0, 1, 0) },
   uRefl: { value: black as THREE.Texture }, uReflOn: { value: 0 }, uReflY: { value: 0 }, uReflPass: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) }, uReflLod: { value: 7 },
+  uCab: { value: new THREE.Matrix4() }, uCabOn: { value: 0 }, uCVolA: { value: one3D() as THREE.Data3DTexture }, uCVolB: { value: one3D() as THREE.Data3DTexture }, uCVolMin: { value: new THREE.Vector3() }, uCVolSize: { value: new THREE.Vector3(1, 1, 1) }, uCVolN: { value: new THREE.Vector3(1, 1, 1) },   // cabin of the aircraft the player is in or next to
   uApron: { value: black as THREE.Texture }, uApronR: { value: new THREE.Vector4(0, 0, 1, 1) }, uApronOn: { value: 0 },
 };
 
@@ -30,6 +31,8 @@ export interface ShadeOpts {
   env?: ZoneEnv;                                       // reflection probe
   outdoor?: boolean;                                   // skip the volume: open air ambient only
   volBias?: number;
+  cabin?: boolean;                                     // volume in the moving frame of an aircraft (uniform uCab)
+  cabinMix?: boolean;                                  // people and props that may stand in the terminal or in that cabin
   extraVertPars?: string; extraVert?: string; extraFragPars?: string; extraColor?: string; extraEnd?: string; extraNormal?: string;
   uniforms?: Record<string, THREE.IUniform>;
   key?: string;
@@ -45,6 +48,10 @@ uniform float uEnvLum, uReflOn, uReflY, uReflPass, uReflLod, uApronOn;
 uniform vec4 uFog, uFogSun, uApronR; uniform vec2 uRes;
 uniform mediump sampler3D uVolA; uniform mediump sampler3D uVolB;
 uniform sampler2D uRefl; uniform sampler2D uApron;
+#if defined(CABIN) || defined(CABMIX)
+uniform mat4 uCab; uniform float uCabOn; uniform vec3 uCVolMin, uCVolSize, uCVolN; uniform mediump sampler3D uCVolA; uniform mediump sampler3D uCVolB;
+vec3 cabVol(vec3 lp, vec3 ln){ vec3 p = clamp((lp + ln * .25 - uCVolMin) / uCVolSize, 0., 1.); vec3 t = (p * (uCVolN - 1.) + .5) / uCVolN; vec4 a = texture(uCVolA, t); vec3 d = texture(uCVolB, t).xyz * 2. - 1.; return a.rgb * max(.12, 1. + dot(d, ln)); }
+#endif
 #ifdef LM
 varying vec2 vLm; uniform sampler2D uLmDay; uniform sampler2D uLmLamp;
 #endif
@@ -57,7 +64,12 @@ vec3 openAir(vec3 n){
 vec3 volume(vec3 n){
   #ifdef OUTDOOR
     return openAir(n);
+  #elif defined(CABIN)
+    return cabVol((uCab * vec4(vWPos, 1.)).xyz, mat3(uCab) * n);
   #else
+  #ifdef CABMIX
+    if (uCabOn > .5) { vec3 lp = (uCab * vec4(vWPos, 1.)).xyz, q = (lp - uCVolMin) / uCVolSize; if (q.x > -.08 && q.x < 1.08 && q.y > -.2 && q.y < 1.1 && q.z > -.02 && q.z < 1.02) return cabVol(lp, mat3(uCab) * n); }
+  #endif
   vec3 p = (vWPos + n * VOLBIAS - uVolMin) / uVolSize; vec3 e = min(p, 1. - p) * uVolSize;
   float w = smoothstep(0., 2.5, min(min(e.x, e.z), e.y + 1.5));
   vec3 o = openAir(n); if (w <= 0.) return o;
@@ -151,7 +163,7 @@ export function enhance<T extends THREE.Material>(mat: T, o: ShadeOpts = {}): T 
     if (env) { sh.uniforms.uEnvLum = env.lum; sh.uniforms.uEnvPos = env.pos; sh.uniforms.uEnvMin = env.min; sh.uniforms.uEnvMax = env.max; }
     else { sh.uniforms.uEnvLum = { value: 0.0001 }; sh.uniforms.uEnvPos = { value: new THREE.Vector3() }; sh.uniforms.uEnvMin = { value: new THREE.Vector3(1e6, 1e6, 1e6) }; sh.uniforms.uEnvMax = { value: new THREE.Vector3(-1e6, -1e6, -1e6) }; }
     if (o.lm) { sh.uniforms.uLmDay = { value: o.lm.day }; sh.uniforms.uLmLamp = { value: o.lm.lamp }; }
-    const def = `${o.lm ? '#define LM\n' : ''}${o.floor ? '#define FLOOR\n' : ''}${o.outdoor ? '#define OUTDOOR\n' : ''}#define VOLBIAS ${(o.volBias ?? 0.45).toFixed(2)}\n`;
+    const def = `${o.lm ? '#define LM\n' : ''}${o.floor ? '#define FLOOR\n' : ''}${o.outdoor ? '#define OUTDOOR\n' : ''}${o.cabin ? '#define CABIN\n' : ''}${o.cabinMix ? '#define CABMIX\n' : ''}#define VOLBIAS ${(o.volBias ?? 0.45).toFixed(2)}\n`;
     let v = sh.vertexShader, f = sh.fragmentShader;
     v = v.replace('#include <common>', `#include <common>\nvarying vec3 vWPos;\n${o.lm ? 'attribute vec2 lmuv; varying vec2 vLm;\n' : ''}${o.extraVertPars || ''}`);
     if (o.extraVert) v = v.replace('#include <begin_vertex>', `#include <begin_vertex>\n${o.extraVert}`);
@@ -171,7 +183,7 @@ export function enhance<T extends THREE.Material>(mat: T, o: ShadeOpts = {}): T 
     f = f.replace('#include <fog_fragment>', `${o.extraEnd || ''}\n${o.glass ? 'if (uReflPass > .5) gl_FragColor.a *= .5;' : FOG}`);
     sh.vertexShader = v; sh.fragmentShader = f;
   };
-  m.customProgramCacheKey = () => `air:${std ? 1 : 0}${o.lm ? 'L' : ''}${o.floor ? 'F' : ''}${o.nr ? 'N' : ''}${o.glass ? 'G' : ''}${o.outdoor ? 'O' : ''}v${o.vary || 0}b${o.volBias ?? .45}:${o.key || ''}`;
+  m.customProgramCacheKey = () => `air:${std ? 1 : 0}${o.lm ? 'L' : ''}${o.floor ? 'F' : ''}${o.nr ? 'N' : ''}${o.glass ? 'G' : ''}${o.outdoor ? 'O' : ''}${o.cabin ? 'C' : ''}${o.cabinMix ? 'X' : ''}v${o.vary || 0}b${o.volBias ?? .45}:${o.key || ''}`;
   if (o.glass) { m.transparent = true; m.blending = THREE.CustomBlending; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; m.blendSrcAlpha = THREE.OneFactor; m.blendDstAlpha = THREE.OneMinusSrcAlphaFactor; m.depthWrite = false; }
   return mat;
 }
