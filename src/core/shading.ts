@@ -131,6 +131,7 @@ const LIGHT_MAPS = /* glsl */`
 const FOG = /* glsl */`
 { vec3 fv = vWPos - cameraPosition; float fd = length(fv); vec3 fr = fv / max(fd, 1e-3); float hf = exp(-max(0., cameraPosition.y) * .002); float fa = 1. - exp(-pow(fd * uFog.w * hf, 1.15)); 
   vec3 fc = uFog.rgb + uFogSun.rgb * pow(max(0., dot(fr, uSunDir)), 8.) * uFogSun.w; gl_FragColor.rgb = mix(gl_FragColor.rgb, fc, clamp(fa, 0., 1.)); }
+if (!(dot(gl_FragColor.rgb, vec3(1.)) < 6e4)) gl_FragColor.rgb = vec3(0.);   // one bad texel must never spread through probes or bloom
 if (uReflPass > .5) gl_FragColor.a = clamp(vWPos.y - uReflY, 0., 40.);
 `;
 

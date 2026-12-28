@@ -99,10 +99,10 @@ def shell(W):
     with W.z('ext:near'):
         # ground floor airside wall under the concourse, one cladding skin with roller doors
         ops = [(110 - 57, 110 - 51.6, 4.2), (110 - 48, 110 - 42.6, 4.2), (110 - 38, 110 - 32.6, 4.2), (110 - 30, 110 - 28.8, 2.15)]
-        W.wall(110, -46.3, -110, -46.3, 0, 5.4, 'cladding_dark', None, .3, op=sorted([(220 - b, 220 - a, h) for a, b, h in ops]), lm=3, reveal='steel_dark', skirt=None)
+        W.wall(110, -46.3, -110, -46.3, 0, 5.4, None, 'cladding_dark', .3, op=sorted([(220 - b, 220 - a, h) for a, b, h in ops]), lm=3, reveal='steel_dark', skirt=None)
         for x in np.arange(-108, 110, 12):
             if not (-60 < x < -28): W.rbox('louvre', x + 3, 3.2, -46.62, x + 8, 4.6, -46.44, .02); W.rbox('metal_white', x + .5, .1, -46.6, x + 2.6, 2.4, -46.44, .02) if int(x) % 24 == 0 else None
-        W.rbox('metal_white', -110.3, 5.35, -46.75, 110.3, 6.02, -45.9, .05); W.rbox('emit_warm', -110, 5.33, -46.6, 110, 5.35, -46.5, .002)
+        W.rbox('metal_white', -110.3, 5.35, -46.75, 110.3, 6.02, -45.9, .05); [W.quad('emit_warm', (x, 5.345, -46.62), (10, 0, 0), (0, 0, .12)) for x in range(-110, 110, 10)]
         for x in np.arange(-105, 110, 15): W.rbox('metal_black', x - .15, 4.9, -46.9, x + .15, 5.1, -46.45, .02); W.quad('emit_white', (x - .12, 4.898, -46.86), (.24, 0, 0), (0, 0, .3)); W.area(x, 4.85, -46.9, .6, .4, 60, (1, .9, .75))
         # landside faces of the wings, wing ends, side walls of the middle block
         for a, b in ((-110, -60.2), (60.2, 110)): W.wall(a, -25.6, b, -25.6, 0, 14.2, None, 'cladding', .3, lm=2.5)
@@ -324,7 +324,9 @@ def hotel(W, x, z):
 
 def tower(W, x, z):
     with W.at(x, 0, z):
-        W.lathe('concrete', [(5.2, 0), (5.2, .5), (3.6, 4), (3.1, 20), (3.2, 38), (4.6, 43), (6.2, 45.5), (6.2, 46.2)], 40); W.cyl('metal_white', 0, 46.2, 0, 7.4, 47, 40, bevel=.1); W.lathe('glass_dark', [(6.0, 47.0), (7.3, 51.2)], 12, crease=5); W.lathe('metal_white', [(0, 51.2), (7.9, 51.2), (7.9, 51.9), (6.2, 52.8), (0, 53)], 40)
+        prof = [(5.2, 0), (5.2, .5), (3.6, 4), (3.1, 20), (3.2, 38), (4.6, 43), (6.2, 45.5), (6.2, 46.2)]; W.lathe('concrete_plain', prof, 40)
+        for k in range(20): a = k * math.pi / 10; W.tube('metal_white', [((r + .03) * math.cos(a), h, (r + .03) * math.sin(a)) for r, h in prof[2:7]], [.10] * 5, 6)
+        W.cyl('metal_white', 0, 46.2, 0, 7.4, 47, 40, bevel=.1); W.lathe('glass_dark', [(6.0, 47.0), (7.3, 51.2)], 12, crease=5); W.lathe('metal_white', [(0, 51.2), (7.9, 51.2), (7.9, 51.9), (6.2, 52.8), (0, 53)], 40)
         for k in range(12): a = k * math.pi / 6; W.rod('metal_white', (6.02 * math.cos(a), 47, 6.02 * math.sin(a)), (7.32 * math.cos(a), 51.2, 7.32 * math.sin(a)), .09, 6)
         W.cyl('metal_black', 0, 47, 0, 5.2, 48, 30); W.lathe('emit_soft', [(0, 51.1), (3, 51.1)], 20); W.cyl('steel', 0, 53, 0, .14, 63, 8, r1=.05); W.sphere('emit_red', 0, 63.1, 0, .22, 10, 8); W.cyl('steel', 2.6, 53, 0, .08, 57, 8); W.sphere('metal_white', -2.4, 54, .8, 1.2, 18, 12)
         for a in np.arange(0, 6.28, .26): W.rod('steel', (7.3 * math.cos(a), 47, 7.3 * math.sin(a)), (7.3 * math.cos(a), 48.1, 7.3 * math.sin(a)), .02, 4) if False else None

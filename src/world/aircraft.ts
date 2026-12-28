@@ -19,7 +19,7 @@ export class AircraftKit {
     } }
 }
 let glowT: THREE.Texture | null = null;
-export function glowTex() { if (glowT) return glowT; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d')!; const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.12, 'rgba(255,255,255,.75)'); g.addColorStop(.35, 'rgba(255,255,255,.16)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return glowT = new THREE.CanvasTexture(c); }
+export function glowTex() { if (glowT) return glowT; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d')!; const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); for (let i = 0; i <= 24; i++) { const r = (i / 24) ** 1.6; g.addColorStop(r, `rgba(255,255,255,${((1 - r) ** 3 / (1 + 260 * r * r)).toFixed(4)})`); } x.fillStyle = g; x.fillRect(0, 0, 64, 64); return glowT = new THREE.CanvasTexture(c); }
 /** Point light seen as a glow that stays visible at distance. */
 export function glow(col: string, k: number, size: number) { const m = new THREE.SpriteMaterial({ map: glowTex(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }); m.color.set(col).multiplyScalar(k); const s = new THREE.Sprite(m); s.scale.setScalar(size); s.userData.k = k; s.layers.set(1); return s; }
 

@@ -17,6 +17,35 @@ def downlights(W, x0, z0, x1, z1, y, nx, nz, w, col=WARM, r=.09):
 
 def ceiling_flat(W, x0, z0, x1, z1, y, mat='ceiling_white', lm=4, holes=()): W.slab(mat, x0, z0, x1, z1, y, holes, lm, up=False)
 
+def relief(W, L, H, mat='wood_panel', depth=.34, sp=.19, w=.075, back='wood_dark', phase=0.0, glow=True):
+    """Sculpted timber wall in local space: vertical fins of varying depth that together form rolling waves. Wall face at z=0, room towards +z."""
+    if back: W.quad(back, (0, 0, .012), (L, 0, 0), (0, H, 0), 5)
+    ys = np.linspace(0, H, max(8, int(H * 2.3))); n = int(L / sp)
+    for i in range(n):
+        x = (i + .5) * L / n; d = .05 + depth * (.5 + .5 * np.sin(x * .42 + phase + 1.15 * np.sin(ys * .85 + x * .16))) ** 1.25
+        for a, b, fl in ((lambda y, q: (x - w / 2, y, q), lambda y, q: (x + w / 2, y, q), False),):
+            W.grid(mat, np.array([[a(y, q), b(y, q)] for y, q in zip(ys, d)]), uv=np.array([[(y, 0), (y, w)] for y in ys]), smooth=False, flip=True)
+        for s in (-1, 1): W.grid(mat, np.array([[(x + s * w / 2, y, 0), (x + s * w / 2, y, q)] for y, q in zip(ys, d)]), uv=np.array([[(y, 0), (y, q)] for y, q in zip(ys, d)]), smooth=False, flip=s < 0)
+    if glow:
+        W.rbox('metal_black', 0, -.02, 0, L, .05, depth + .16, .01); W.quad('emit_warm', (.05, .052, depth + .13), (L - .1, 0, 0), (0, 0, -.07)); W.area(L / 2, .1, depth + .1, L * .96, .08, 14 * L, WARM, down=False)
+def raft(W, x, z, y, a, b, col=NEUT):
+    """Floating timber ceiling panel with rounded ends and a glowing edge."""
+    r = a; S = 14; o = [(x + r * math.cos(t), z + b - r + r * math.sin(t)) for t in np.linspace(0, math.pi, S)] + [(x + r * math.cos(t), z - b + r + r * math.sin(t)) for t in np.linspace(math.pi, 2 * math.pi, S)]; o.append(o[0])
+    rim = lambda k, h: [(x + (p - x) * k, h, q if abs(q - z) < 1e-6 else z + (q - z) * (1 - (1 - k) * a / b)) for p, q in o]
+    G = np.stack([np.array(rim(1, y)), np.array(rim(1, y + .12))]); W.grid('wood_panel', G, uv=np.stack([np.array([(i * .4, 0) for i in range(len(o))]), np.array([(i * .4, .12) for i in range(len(o))])]), smooth=False, flip=True)
+    G = np.stack([np.array(rim(.955, y + .13)), np.array(rim(.955, y + .2))]); W.grid('emit_warm', G, smooth=False, flip=True)
+    W.poly('ceiling_black', [(p, y + .02, q) for p, _, q in rim(.995, 0)[:-1]], (0, -1, 0))
+    for zz in np.arange(z - b + .1, z + b, .16):
+        d = max(0, abs(zz - z) - (b - r)); h = math.sqrt(max(0, r * r - d * d)) * .985
+        if h > .25: W.box('wood_slat', x - h, y - .015, zz - .05, x + h, y + .03, zz + .05, faces='yzZ')
+    W.area(x, y - .05, z, a * 1.4, b * 1.6, 200, col)
+
+def planter(W, x, y, z, ry=0, s=1):
+    """Timber planter with greenery."""
+    W.put('ph.planter.box-long', x, y, z, ry, s); d = W.meta['dims']['planter.box-long']; a = (d[1][0] - d[0][0]) * s; b = (d[1][2] - d[0][2]) * s; L = max(a, b); along = a >= b
+    with W.at(x, y, z, ry):
+        for i, q in enumerate((-.33, 0, .33)): W.put('ph.plant.floor-02', *( (q * L, .02, 0) if along else (0, .02, q * L)), i * 2.1 + x, .82 + .12 * (i % 2), solid=False)
+
 def y_column(W, x, z, y0, ytop, spread=3.0):
     """Tree column: concrete foot, tapered steel branches."""
     with W.at(x, y0, z):
@@ -280,7 +309,7 @@ def upper_mid(W):
     # premium lounge looking into the hall
     with W.z('lounge'):
         x0, x1, z0, z1 = 14.3, 46, -14, 8; Cl = y + 3.9
-        W.slab('carpet_lounge', x0, z0, x1, z1 - 4, y, (), 10); W.slab('floor_oak', x0, z1 - 4, x1, z1, y, (), 10); W.walkable(x0, z0, x1, z1, y); ceiling_flat(W, x0, z0, x1, z1, Cl, 'ceiling_white')
+        W.slab('carpet_lounge', x0, z0, x1, z1 - 4, y, (), 10); lounge_rooms(W, y, Cl); W.slab('floor_oak', x0, z1 - 4, x1, z1, y, (), 10); W.walkable(x0, z0, x1, z1, y); ceiling_flat(W, x0, z0, x1, z1, Cl, 'ceiling_white')
         W.wall(14.3, 8, 14.3, -14, y, Cl, 'wood_panel', None, .3, lm=6); W.wall(46, -14, 46, 8, y, Cl, 'wood_panel', None, .3, lm=6); W.wall(46, -14, 14.3, -14, y, Cl, 'stone_wall', 'panel_white', .3, op=[(25.3, 27.3, 2.4)], lm=6) if False else W.wall(14.3, -14, 46, -14, y, Cl, None, 'stone_wall', .3, op=[(4.0, 6.0, 2.5)], lm=6)
         W.glazing(14.6, 8, 46, 8, y, Cl, 2.6, 3.9, frame='bronze', fin=.16)
         downlights(W, x0 + 1, z0 + 1, x1 - 1, z1 - 1, Cl, 9, 6, 900, WARM)
@@ -290,12 +319,35 @@ def upper_mid(W):
         with W.at(24.5, y, -13.84): W.sign('brand', (-1.8, 2.1, .02), (3.6, 0, 0), (0, .5, 0), t='MERIDIAN LOUNGE', st='gold')
         for i, (x, z) in enumerate(((18, 0), (25, 0), (32, 0), (39, 0), (32, -7), (39, -7))):
             with W.at(x, y, z, 0 if i % 2 else math.pi / 2):
-                W.put('ph.table.coffee-rect', 0, 0, 0, 0)
+                W.put('ph.table.coffee-rect', 0, 0, 0, 0); W.quad('rug_sand' if i % 2 else 'rug_blue', (-2.1, .012, 1.35), (4.2, 0, 0), (0, 0, -3.5)); W.put('ph.decor.books' if i % 3 else 'ph.decor.vase-ceramic', .2, W.meta['dims']['table.coffee-rect'][1][1], .05, i, solid=False); W.put('ph.table.side-tall', 1.35, 0, -1.75, 0); W.put('ph.plant.table', 1.35, W.meta['dims']['table.side-tall'][1][1], -1.75, i, solid=False)
                 for s in (-1, 1): W.put('ph.chair.arm-modern' if i % 3 else 'ph.chair.lounge-midcentury', s * 1.7, 0, .0, -s * math.pi / 2); W.pt('loungeseat', s * 1.62, 0, 0, -s * math.pi / 2, h=.42)
                 W.put('ph.sofa.three-seat' if i % 2 else 'ph.sofa.two-seat', 0, 0, -1.7, 0); [W.pt('loungeseat', q, 0, -1.6, 0, h=.42) for q in (-.5, .5)]
         for x in (16, 21.5, 28.5, 35.5, 42.5): W.put('ph.plant.floor-tall', x, y, 6.6, x)
         with W.at(44.9, y, -3, -math.pi / 2): W.put('backbar', 0, 0, 0); W.put('cafebar', 0, 0, 1.9, 0); W.pt('counter', 0, 0, .95, 0, k='bar'); [W.put('ph.stool.bar-metal', q, 0, 2.75) for q in (-2, -1, 0, 1, 2)]
         for x in (18, 25, 32, 39): W.put('ph.light.pendant-modern', x, Cl - W.meta['dims']['light.pendant-modern'][1][1], 0, 0, solid=False); W.area(x, Cl - 1.0, 0, .5, .5, 45, WARM)
+
+def lounge_rooms(W, y, Cl):
+    """Entrance screen, work booths and buffet of the premium lounge."""
+    for x in np.arange(29.0, 29.9, .16): W.rbox('wood_panel', x - .03, y, -13.6, x + .03, Cl, -13.2, .004)
+    for z in np.arange(-13.7, -6.2, .17): W.rbox('wood_panel', 28.75, y, z - .03, 28.95, Cl, z + .03, .004)       # timber screen beside reception
+    W.collide(28.7, y, -13.8, 29.0, y + 2.6, -6.2); W.rbox('metal_black', 28.7, y, -13.8, 29.0, y + .06, -6.2, .005)
+    with W.at(14.62, y, 4.0, math.pi / 2): relief(W, 17.6, Cl - y - .1, depth=.24, phase=1.0)
+    for i, z in enumerate((-11.6, -8.6, -5.6)):      # work booths
+        with W.at(17.2, y, z, math.pi / 2):
+            W.put('booth_table', 0, 0, 0, math.pi / 2)
+            for s in (-1, 1):
+                with W.at(0, 0, s * .95, 0 if s < 0 else math.pi): W.put('booth_sofa', 0, 0, 0); [W.pt('loungeseat', q, 0, -.1, 0, h=.46) for q in (-.4, .4)]
+        W.rbox('wood_dark', 15.6, y, z - 1.52 + 3.0 * 0, 18.6, y + 1.35, z - 1.46, .01, col=True)
+        W.put('ph.light.pendant-modern', 17.2, Cl - W.meta['dims']['light.pendant-modern'][1][1], z, 0, solid=False); W.area(17.2, Cl - 1.0, z, .4, .4, 30, WARM)
+    with W.at(36.2, y, -13.1):       # buffet along the back wall
+        W.rbox('floor_marble', -4.6, .9, -.45, 4.6, .96, .45, .012); W.rbox('wood_dark', -4.5, 0, -.42, 4.5, .9, .36, .01, col=True); W.rbox('emit_warm', -4.4, .84, .362, 4.4, .86, .37, .002)
+        for k, q in enumerate(np.arange(-4.0, 4.1, 1.0)):
+            W.lathe('steel' if k % 2 else 'gloss_white', [(0, .96), (.26, .96), (.30, 1.02), (.27, 1.02), (.23, .985), (0, .985)], 26) if False else None
+            with W.at(q, .96, -.05): W.cyl('gloss_white' if k % 2 else 'wood_oak', 0, 0, 0, .27, .03, 26); [W.cyl(['paint_red', 'paint_yellow', 'leaf_solid', 'wood_oak'][(k + j) % 4], .13 * math.cos(j * 1.05), .03, .13 * math.sin(j * 1.05), .055, .12, 12, r1=.03) for j in range(6)]
+        W.quad('wood_panel', (-4.8, 1.3, -.72), (9.6, 0, 0), (0, 1.5, 0), 4); W.rbox('emit_warm', -4.7, 1.26, -.72, 4.7, 1.29, -.68, .002)
+    for x, z in ((29.8, -6.0), (29.8, 3.4), (44.6, -10.8), (44.6, 3.2), (20.4, -5.0)): W.put('ph.plant.floor-02', x, y, z, x * 2, 1.25)
+    for x in (21.5, 35.5): planter(W, x, y, 0, math.pi / 2, 1.1)
+    for x, z in ((26.2, -3.9), (27.4, -4.3), (34.4, -3.4)): W.put('ph.ottoman.round', x, y, z, x)
 
 # ======================================================================================================= SHOPS
 SHOPS = [('MERIDIAN KITCHEN', -60, -42, 'rest'), ('CAFÉ LINDEN', -42, -26, 'cafe'), ('DUTY FREE', -26, 26, 'duty'), ('MAISON VERNE', 26, 38, 'lux'), ('ORBIS WATCHES', 38, 49, 'watch'), ('PAGE & PAPER', 49, 60, 'book')]
@@ -418,8 +470,8 @@ def concourse(W):
             W.glazing(b, -46, a, -46, y, y + 9.0, 3, 3, fin=.36, op=[(b - a - o[1], b - a - o[0], o[2]) for o in ops])
             for x in np.arange(a, b, 3): yt = conc_y(x, -46); yu = conc_y(x + 3, -46); W.poly('glass', [(x, y + 9, -46), (x + 3, y + 9, -46), (x + 3, yu + .1, -46), (x, yt + .1, -46)], (0, 0, -1))
     # rear wall of the wings and band above the shops
-    with W.z('concW'): rear(W, -110, -60, y); W.wall(-110, -26, -110, -46, y, y + 11, 'panel_white', None, .3, lm=5)
-    with W.z('concE'): rear(W, 60, 110, y); W.wall(110, -46, 110, -26, y, y + 11, 'panel_white', None, .3, lm=5)
+    with W.z('concW'): rear(W, -110, -60, y); W.wall(-110, -26, -110, -46, y, y + 11, 'panel_white', None, .3, lm=5); end_wall(W, -109.8, -26.4, math.pi / 2, y)
+    with W.z('concE'): rear(W, 60, 110, y); W.wall(110, -46, 110, -26, y, y + 11, 'panel_white', None, .3, lm=5); end_wall(W, 109.8, -45.4, -math.pi / 2, y)
     for zone, a, b in (('concW', -60, -44), ('concC', -44, 44), ('concE', 44, 60)):
         with W.z(zone):
             W.wall(a, -26, b, -26, y + 5.0, y + 8.6, 'wood_panel', None, .4, lm=5, col=False, ends=False); W.rbox('metal_white', a, y + 4.9, -26.5, b, y + 5.05, -25.9, .01)
@@ -443,9 +495,13 @@ def concourse(W):
         with W.z(zone): W.rbox('metal_black', x - 3.3, y + 3.5, -33.9, x + 3.3, y + 4.2, -33.72, .02); [W.rod('steel', (x + s * 2.6, y + 4.2, -33.8), (x + s * 2.6, conc_y(x + s * 2.6, -33.8), -33.8), .018, 6) for s in (-1, 1)]; [W.sign('way', (x - 3.2 * f, y + 3.55, -33.81 + .095 * f), (6.4 * f, 0, 0), (0, .6, 0), t='conc' + ('' if f > 0 else '_b')) for f in (1, -1)]
     with W.z('concC'):
         for x in (-22, 22): retail_island(W, x, y, -31.2)
-        for x in (-6, 6): W.put('ph.planter.box-long', x, y, -31.5, 0, 1.2); W.put('totem', x * .3, y, -31.5, math.pi / 2)
+        for x in (-6, 6): planter(W, x, y, -31.5, 0, 1.2); W.put('totem', x * .3, y, -31.5, math.pi / 2)
     for x, zone in ((-104, 'concW'), (-59, 'concW'), (-41, 'concC'), (-8, 'concC'), (33, 'concC'), (47, 'concE'), (81.5, 'concE'), (107, 'concE')):
         with W.z(zone): W.put('bin3', x, y, -36.2, math.pi); W.put('charge', x + 1.6, y, -36.2, math.pi)
+
+def end_wall(W, x, z, ry, y):
+    """Relief and light at the end of the pier."""
+    with W.at(x, y + .1, z, ry): relief(W, 19.0, 7.4, depth=.55, sp=.24, w=.1)
 
 def rear(W, a, b, y):
     ops = [] ; W.wall(a, -26, b, -26, y, y + 8.6, 'stone_wall', None, .3, op=ops, lm=6, skirt='metal_black')
@@ -518,6 +574,9 @@ def arrivals(W):
         strip(W, -41.5, C - .004, 12.9, -34, 13.1, 'emit_white', 90, NEUT)
         for x in np.arange(-48, 49, 12):
             for z in (23.5, 37): W.cyl('concrete', x, 0, z, .45, C, 36); W.cyl('steel', x, 0, z, .465, .25, 36); W.collide(x - .42, 0, z - .42, x + .42, 3, z + .42)
+        with W.at(-59.84, .1, 43.2, math.pi / 2): relief(W, 24.8, C - .2, depth=.3, phase=1.4)
+        with W.at(59.84, .1, 18.4, -math.pi / 2): relief(W, 10.6, C - .2, depth=.3, phase=2.6)
+        for x, z in ((-46, 30.2), (-30, 30.2), (30, 38.6), (46, 30.2)): planter(W, x, 0, z, 0, 1.2)
         # customs exit portal, barrier rail where people wait
         for s in (-1, 1): door(W, s * 1.5, 18, 0, 0, 2.9, 2.6, 'slide', '', 'glass_frost', auto=True); W.rbox('panel_grey', s * 4.55 - 1.5, 0, 17.9, s * 4.55 + 1.5, 3.0, 18.2, .02, col=True)
         W.rbox('paint_yellow', -6, 3.05, 18.16, 6, 3.9, 18.3, .02); W.sign('way', (-5.8, 3.12, 18.31), (11.6, 0, 0), (0, .7, 0), t='arrivals_exit')
@@ -538,11 +597,11 @@ def arrivals(W):
     # baggage claim
     with W.z('bag'):
         C = 4.5
-        W.slab('floor_terrazzo', -26.5, -34, 40, 18, 0, (), 9); W.walkable(-26.5, -34, 40, 18, 0); ceiling_flat(W, -26.5, -34, 40, 18, C, 'ceiling_metal')
+        rings = [(x - 4.1, -19.6, x + 4.1, 7.6) for x in (-15, 5, 25)]; W.slab('floor_terrazzo', -26.5, -34, 40, 18, 0, rings, 9); [W.slab('floor_terrazzo_dark', *r, 0, (), 9) for r in rings]; reclaim_rooms(W, C); W.walkable(-26.5, -34, 40, 18, 0); ceiling_flat(W, -26.5, -34, 40, 18, C, 'ceiling_metal')
         W.slab('floor_terrazzo', 40, -34, 84, -26, 0, (), 9); W.walkable(40, -34, 84, -26, 0); ceiling_flat(W, 40, -34, 84, -26, C, 'ceiling_metal', holes=[(68.4, -32.1, 78, -28.0)])
         W.wall(-26.5, 18, -26.5, -34, 0, C, 'panel_white', None, .3, lm=5, op=[(12, 13.4, 2.15)], skirt='metal_black'); W.wall(40, -26, 40, 18, 0, C, 'panel_white', None, .3, lm=5, skirt='metal_black'); W.wall(-26.5, 18, 40, 18, 0, C, 'panel_white', None, .28, op=[(20.5, 32.5, 3.0)], lm=5, col=False) if False else None
         W.wall(40, 18, -26.5, 18.0, 0, C, None, None, .3, lm=0, col=False, ends=False); [W.quad('panel_white', (b, 0, 17.84), (a - b, 0, 0), (0, C, 0), 5) for a, b in ((-26.5, -6), (6, 40))]; W.quad('panel_white', (6, 3.0, 17.84), (-12, 0, 0), (0, C - 3, 0), 5)
-        W.wall(-26.5, -34, 84, -34, 0, C, None, 'panel_white', .3, lm=5, skirt='metal_black'); W.wall(40, -26, 84, -26, 0, C, 'panel_white', None, .3, lm=5, skirt='metal_black', op=[(22.6, 24.6, 2.3)]); W.wall(84, -34, 84, -26, 0, C, 'panel_white', None, .3, lm=5)
+        W.wall(-26.5, -34, 84, -34, 0, C, None, 'panel_white', .3, lm=5, skirt='metal_black'); W.wall(40, -26, 84, -26, 0, C, 'panel_white', None, .3, lm=5, skirt='metal_black'); W.wall(84, -34, 84, -26, 0, C, 'panel_white', None, .3, lm=5)
         for x in np.arange(-22, 40, 8.85): strip(W, x - .08, C - .004, -33, x + .08, 17, 'emit_white', 620, NEUT)
         for x in np.arange(44, 84, 8):
             if not 67 < x < 79: strip(W, x - .08, C - .004, -33.4, x + .08, -26.6, 'emit_white', 110, NEUT)
@@ -553,10 +612,30 @@ def arrivals(W):
         for k in range(8): W.put('trolley', -25.4, 0, 4 + k * .27, 0); W.put('trolley', 38.8, 0, -10 + k * .27, 0)
         for z in (-26, -29): seat(W, 'seat4', 37.8, 0, z + 14, -math.pi / 2) if False else None
         for x, z, r in ((-25.6, -10, math.pi / 2), (-25.6, -13, math.pi / 2), (39.1, 4, -math.pi / 2), (39.1, 7, -math.pi / 2)): seat(W, 'seat4', x, 0, z, r)
-        for x in (-20, 14, 34): W.put('ph.planter.box-long', x, 0, 16.6, 0, 1.2)
+        for x in (-20, 14, 34): planter(W, x, 0, 16.6, 0, 1.2)
         for k in range(3): W.sign('ad', (-26.34, .8, -16 - k * 6 + 2), (0, 0, -4.0), (0, 2.4, 0), i=k + 2); W.rbox('metal_black', -26.36, .72, -16 - k * 6 - 2.08, -26.345, 3.28, -16 - k * 6 + 2.08, .004)
         W.rbox('paint_yellow', -5.8, 3.1, 17.6, 5.8, 3.8, 17.75, .02); W.sign('way', (5.7, 3.14, 17.59), (-11.4, 0, 0), (0, .6, 0), t='customs')
         door(W, -26.5, 5.3, 0, math.pi / 2, 1.3, 2.1, 'swing', 'STAFF ONLY', 'metal_white', staff=True)
+
+def reclaim_rooms(W, C):
+    """Timber rafts, relief wall, seating islands and the baggage services desk."""
+    for x in (-15, 5, 25): raft(W, x, -6, C - .34, 2.9, 11.6)
+    with W.at(39.84, 0, 17.0, -math.pi / 2): pass
+    with W.at(39.84, .1, -9.4, -math.pi / 2): pass
+    with W.at(39.84, .1, -25.4, math.pi * 1.5): relief(W, 28.4, C - .2, depth=.3)
+    with W.at(-26.34, .1, 4.2, math.pi / 2): relief(W, 15.6, C - .2, depth=.26, phase=2.0)
+    with W.at(-20, .1, -33.84): relief(W, 50, C - .2, depth=.3, phase=.6)
+    for x in (-5, 15):                 # benches back to back between the belts
+        for z in (-11.6, -8.6, -2.6, .4):
+            for s in (-1, 1): seat(W, 'seat4', x + s * .42, 0, z, s * math.pi / 2)
+        planter(W, x, 0, -5.6, math.pi / 2, 1.1); W.put('bin3', x, 0, -14.0, 0); W.put('ph.plant.floor-tall', x, 0, 2.6, x, 1.25)
+    for x, z in ((-24.6, 16.4), (38.2, 16.4), (38.2, -24.6), (-24.8, -32.4), (18, -32.2), (2, -32.2)): W.put('ph.plant.floor-tall', x, 0, z, x * 3, 1.3)
+    with W.at(-21.0, 0, 11.6):         # baggage services
+        W.rbox('gloss_white', -3.4, 0, -.35, 3.4, 1.05, .35, .02, col=True); W.rbox('wood_oak', -3.4, .1, .35, 3.4, .92, .372, .004); W.rbox('emit_warm', -3.3, .04, .30, 3.3, .07, .345, .002)
+        for q in (-3.2, 3.2): W.rbox('metal_black', q - .06, 0, -.3, q + .06, 3.1, -.18, .01)
+        W.rbox('paint_navy', -3.6, 2.62, -.36, 3.6, 3.42, -.12, .02); W.sign('brand', (-3.2, 2.78, -.115), (6.4, 0, 0), (0, .5, 0), t='BAGGAGE SERVICES', st='way')
+        for q in (-1.5, 1.5): W.pt('counter', q, 0, -1.1, 0, k='desk'); W.rbox('gloss_black', q + .5, 1.05, -.2, q + 1.0, 1.42, -.16, .008)
+        W.pt('serve', -1.5, 0, 1.15, math.pi, k='desk'); W.pt('serve', 1.5, 0, 1.15, math.pi, k='desk')
 
 def carousel(W, x, z, n, C):
     """Flat plate reclaim belt: racetrack loop, plates animated at runtime."""

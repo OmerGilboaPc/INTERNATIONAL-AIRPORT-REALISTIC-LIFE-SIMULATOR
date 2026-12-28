@@ -116,7 +116,7 @@ def encode(a):
     while os.path.exists(f'{TMP}/lm{pg}_lamp.npy'):
         L = lambda w: np.load(f'{TMP}/lm{pg}_{w}.npy').astype(np.float32)
         for nm, v in (('day', L('sky') + SUN * L('sun') * 3), ('lamp', L('lamp'))):
-            v = np.nan_to_num(v); e = np.sqrt(np.clip(v[::-1], 0, R) / R) * 255; e += np.random.default_rng(1).uniform(-.5, .5, e.shape); im = Image.fromarray(np.clip(np.round(e), 0, 255).astype(np.uint8)); im.save(f'{OUT}/lm{pg}_{nm}.webp', quality=90, method=6); rep[f'{pg}{nm}'] = [round(float(np.percentile(v, q)), 3) for q in (50, 90, 99)]
+            v = np.nan_to_num(v); e = np.sqrt(np.clip(v[::-1], 0, R) / R) * 255; e += np.random.default_rng(1).uniform(-.5, .5, e.shape); im = Image.fromarray(np.clip(np.round(e), 0, 255).astype(np.uint8)); im.save(f'{OUT}/lm{pg}_{nm}.webp', quality=90, method=6); im.resize((max(1, im.width // 2), max(1, im.height // 2)), Image.BOX).save(f'{OUT}/lm{pg}_{nm}_s.webp', quality=88, method=6); rep[f'{pg}{nm}'] = [round(float(np.percentile(v, q)), 3) for q in (50, 90, 99)]
         pg += 1
     encode_volume(VOL['n'], lambda w: np.load(f'{TMP}/pr_{w}.npy'), OUT + '/probes.bin'); print('encoded', pg, 'pages', rep)
 

@@ -27,8 +27,8 @@ export class Post {
         vec3 q = (n + s + e + w) * .25; float ml = dot(c, vec3(.33)) + .02; c = max(vec3(0.), c + clamp((c - q) / ml, -.35, .35) * ml * .22);
         if (useAo > .5) { float a = textureLod(ao, v, 0.).r; float l = dot(c, vec3(.2126, .7152, .0722)); a = mix(a, 1., smoothstep(1.4, 6., l)); c *= mix(vec3(a), vec3(1.), .08); }
         if (useBl > .5) { vec3 b = textureLod(bl, v, 0.).rgb / 5.; c = mix(c, b, .055) + max(vec3(0.), b - 1.2) * .05; }
-        float L = textureLod(lm, vec2(.5), 0.).r; float ex = clamp(.365 / pow(max(L, .004), .84), .16, 8.) * bias; c *= ex; c = agx(c);
-        vec2 g = v - .5; c *= 1. - dot(g, g) * .22; float nz = fract(sin(dot(gl_FragCoord.xy + fract(time) * 91., vec2(12.9898, 78.233))) * 43758.5453) - .5; c += nz * (grain * .022 + 1. / 255.); c *= fade; gl_FragColor = vec4(pow(clamp(c, 0., 1.), vec3(1.)), 1.); }`, { t: null, bl: null, ao: null, lm: null, px: new THREE.Vector2(), time: 0, useAo: 1, useBl: 1, grain: 1, bias: 1, fade: 1, blur: 0 });
+        float L = textureLod(lm, vec2(.5), 0.).r; float ex = clamp(.46 / pow(max(L, .004), .84), .16, 9.) * bias; c *= ex; c = agx(c); { float y = dot(c, vec3(.2126, .7152, .0722)); c = max(mix(vec3(y), c, 1.13), 0.); c = mix(c, c * c * (3. - 2. * c), .34); c = min(c * 1.055, 1.); }
+        vec2 g = v - .5; c *= 1. - dot(g, g) * .17; float nz = fract(sin(dot(gl_FragCoord.xy + fract(time) * 91., vec2(12.9898, 78.233))) * 43758.5453) - .5; c += nz * (grain * .009 + 1. / 255.); c *= fade; gl_FragColor = vec4(pow(clamp(c, 0., 1.), vec3(1.)), 1.); }`, { t: null, bl: null, ao: null, lm: null, px: new THREE.Vector2(), time: 0, useAo: 1, useBl: 1, grain: 1, bias: 1, fade: 1, blur: 0 });
   }
   setSize(w: number, h: number) {
     w = Math.max(2, Math.floor(w)); h = Math.max(2, Math.floor(h)); if (w === this.w && h === this.h && this.main) return; this.w = w; this.h = h; this.main?.dispose(); this.main?.depthTexture?.dispose(); [...this.ao, ...this.mips].forEach(x => x.dispose());

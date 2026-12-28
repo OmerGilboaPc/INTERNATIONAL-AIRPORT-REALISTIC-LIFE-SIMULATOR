@@ -107,6 +107,11 @@ class Geo:
         N = norm(n @ np.linalg.inv(A)) if abs(d) > 1e-12 else n   # inverse transpose, row vector form
         idx = np.asarray(idx).reshape(-1, 3)
         if d < 0: idx = idx[:, ::-1]
+        bad = ~(np.linalg.norm(N, axis=1) > .5)
+        if bad.any() and len(idx):              # surfaces that collapse to a line: use the faces around the vertex
+            q = P[idx]; fn = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]); acc = np.zeros_like(P)
+            for k in range(3): np.add.at(acc, idx[:, k], fn)
+            acc[np.linalg.norm(acc, axis=1) < 1e-12] = (0, 1, 0); N = np.array(N); N[bad] = norm(acc)[bad]
         self.buf(mat, lm is not None).add(P, N, u, idx, lm, self.col)
 
     # ---- flat pieces -------------------------------------------------------------------------------------------
@@ -152,6 +157,13 @@ class Geo:
     def rbox(self, mat, x0, y0, z0, x1, y1, z1, r=0.01, col=False):
         """Bevelled box: flat faces keep their normals and a one segment bevel blends between them."""
         c = V((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); h = V(x1 - x0, y1 - y0, z1 - z0) / 2; r = min(r, h.min() * .98)
+        ax = int(h.argmax())
+        if h[ax] * 2 > 24 and h[ax] * 2 / r > 900:       # hairline bevels on very long parts turn into slivers that lose depth precision
+            n = int(math.ceil(h[ax] * 2 / 20)); lo = [x0, y0, z0]; hi = [x1, y1, z1]; e = 'xyz'[ax]
+            for k in range(n):
+                a = list(lo); b = list(hi); a[ax] = lo[ax] + 2 * h[ax] * k / n; b[ax] = lo[ax] + 2 * h[ax] * (k + 1) / n; self.box(mat, *a, *b, faces=''.join(f for f in 'xXyYzZ' if f.lower() != e or (k == 0 and f == e) or (k == n - 1 and f == e.upper())))
+            if col: self.collide(x0, y0, z0, x1, y1, z1)
+            return
         P = []; N = []; U = []; idx = []; key = {}
         for ax in range(3):
             a, b = (ax + 1) % 3, (ax + 2) % 3
