@@ -77,6 +77,7 @@ def scene(W, A, ph):
     from bake import Scene
     S = Scene(ph); lm = {}
     for name, mat, d, pg in static_meshes(W, A):
+        if mat.startswith(('mark', 'decal')): continue      # paint lies on the ground; as geometry it would black out the light map below
         if pg is None: S.obj(S.mesh(name, d['p'], d['i'], [(mat, 0, len(d['i']) // 3)]))
         else: lm.setdefault(pg, []).append((mat, d))
     targets = {}
