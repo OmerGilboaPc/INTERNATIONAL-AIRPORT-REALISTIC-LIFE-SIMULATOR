@@ -312,7 +312,7 @@ def upper_mid(W):
         W.slab('carpet_lounge', x0, z0, x1, z1 - 4, y, (), 10); lounge_rooms(W, y, Cl); W.slab('floor_oak', x0, z1 - 4, x1, z1, y, (), 10); W.walkable(x0, z0, x1, z1, y); ceiling_flat(W, x0, z0, x1, z1, Cl, 'ceiling_white')
         W.wall(14.3, 8, 14.3, -14, y, Cl, 'wood_panel', None, .3, lm=6); W.wall(46, -14, 46, 8, y, Cl, 'wood_panel', None, .3, lm=6); W.wall(46, -14, 14.3, -14, y, Cl, 'stone_wall', 'panel_white', .3, op=[(25.3, 27.3, 2.4)], lm=6) if False else W.wall(14.3, -14, 46, -14, y, Cl, None, 'stone_wall', .3, op=[(4.0, 6.0, 2.5)], lm=6)
         W.glazing(14.6, 8, 46, 8, y, Cl, 2.6, 3.9, frame='bronze', fin=.16)
-        downlights(W, x0 + 1, z0 + 1, x1 - 1, z1 - 1, Cl, 9, 6, 900, WARM)
+        import shopfit; shopfit.lounge_ceiling(W, y, Cl); downlights(W, x0 + 1, z0 + 1, x1 - 1, z1 - 1, Cl, 9, 6, 380, WARM)
         for a in ((x0, z0, x1, z0 + .1), (x0, z1 - .5, x1, z1 - .4)): W.box('emit_warm', a[0], Cl - .06, a[1], a[2], Cl - .02, a[3], faces='yzZ')
         door(W, 19.3, -14, y, 0, 1.9, 2.4, 'slide', 'lounge', 'glass_dark', auto=True)
         with W.at(24.5, y, -9): W.rbox('floor_marble', -1.6, 0, -.4, 1.6, 1.05, .4, .02, col=True); W.pt('counter', 0, 0, -.9, 0, k='lounge'); W.pt('serve', 0, 0, .9, math.pi, k='lounge')
@@ -321,10 +321,10 @@ def upper_mid(W):
             with W.at(x, y, z, 0 if i % 2 else math.pi / 2):
                 W.put('ph.table.coffee-rect', 0, 0, 0, 0); W.quad('rug_sand' if i % 2 else 'rug_blue', (-2.1, .012, 1.35), (4.2, 0, 0), (0, 0, -3.5)); W.put('ph.decor.books' if i % 3 else 'ph.decor.vase-ceramic', .2, W.meta['dims']['table.coffee-rect'][1][1], .05, i, solid=False); W.put('ph.table.side-tall', 1.35, 0, -1.75, 0); W.put('ph.plant.table', 1.35, W.meta['dims']['table.side-tall'][1][1], -1.75, i, solid=False)
                 for s in (-1, 1): W.put('ph.chair.arm-modern' if i % 3 else 'ph.chair.lounge-midcentury', s * 1.7, 0, .0, -s * math.pi / 2); W.pt('loungeseat', s * 1.62, 0, 0, -s * math.pi / 2, h=.42)
-                W.put('ph.sofa.three-seat' if i % 2 else 'ph.sofa.two-seat', 0, 0, -1.7, 0); [W.pt('loungeseat', q, 0, -1.6, 0, h=.42) for q in (-.5, .5)]
+                W.put('ph.sofa.three-seat' if i % 2 else 'ph.sofa.two-seat', 0, 0, -1.7, 0); [W.pt('loungeseat', q, 0, -1.7 + (.05 if i % 2 else 0), 0, h=.54 if i % 2 else .41) for q in ((-.75, .75) if i % 2 else (-.42, .42))]
         for x in (16, 21.5, 28.5, 35.5, 42.5): W.put('ph.plant.floor-tall', x, y, 6.6, x)
-        with W.at(44.9, y, -3, -math.pi / 2): W.put('backbar', 0, 0, 0); W.put('cafebar', 0, 0, 1.9, 0); W.pt('counter', 0, 0, .95, 0, k='bar'); [W.put('ph.stool.bar-metal', q, 0, 2.75) for q in (-2, -1, 0, 1, 2)]
-        for x in (18, 25, 32, 39): W.put('ph.light.pendant-modern', x, Cl - W.meta['dims']['light.pendant-modern'][1][1], 0, 0, solid=False); W.area(x, Cl - 1.0, 0, .5, .5, 45, WARM)
+        with W.at(44.9, y, -3, -math.pi / 2): W.put('backbar', 0, 0, 0); W.put('cafebar', 0, 0, 1.9, 0); W.pt('counter', 0, 0, .95, 0, k='bar'); [W.put('ph.stool.bar-metal', q, 0, 2.75, math.pi) for q in (-2, -1, 0, 1, 2)]
+        for x in (18, 25, 32, 39): shopfit.pendant(W, 'ph.light.pendant-modern', x, 0, y + 2.3, 1.15, Cl, 45, WARM)
 
 def lounge_rooms(W, y, Cl):
     """Entrance screen, work booths and buffet of the premium lounge."""
@@ -334,9 +334,9 @@ def lounge_rooms(W, y, Cl):
     with W.at(14.62, y, 4.0, math.pi / 2): relief(W, 17.6, Cl - y - .1, depth=.24, phase=1.0)
     for i, z in enumerate((-11.6, -8.6, -5.6)):      # work booths
         with W.at(17.2, y, z, math.pi / 2):
-            W.put('booth_table', 0, 0, 0, math.pi / 2)
+            W.put('booth_table', 0, 0, 0); W.put('set_cafe', -.3, .762, .05, 0, solid=False); W.put('set_cafe2', .32, .762, -.04, 2.4, solid=False)
             for s in (-1, 1):
-                with W.at(0, 0, s * .95, 0 if s < 0 else math.pi): W.put('booth_sofa', 0, 0, 0); [W.pt('loungeseat', q, 0, -.1, 0, h=.46) for q in (-.4, .4)]
+                with W.at(0, 0, s * .76, 0 if s < 0 else math.pi): W.put('booth_sofa', 0, 0, 0); [W.pt('loungeseat', q, 0, -.28, 0, h=.44) for q in (-.4, .4)]
         W.rbox('wood_dark', 15.6, y, z - 1.52 + 3.0 * 0, 18.6, y + 1.35, z - 1.46, .01, col=True)
         W.put('ph.light.pendant-modern', 17.2, Cl - W.meta['dims']['light.pendant-modern'][1][1], z, 0, solid=False); W.area(17.2, Cl - 1.0, z, .4, .4, 30, WARM)
     with W.at(36.2, y, -13.1):       # buffet along the back wall
@@ -352,7 +352,7 @@ def lounge_rooms(W, y, Cl):
 # ======================================================================================================= SHOPS
 SHOPS = [('MERIDIAN KITCHEN', -60, -42, 'rest'), ('CAFÉ LINDEN', -42, -26, 'cafe'), ('DUTY FREE', -26, 26, 'duty'), ('MAISON VERNE', 26, 38, 'lux'), ('ORBIS WATCHES', 38, 49, 'watch'), ('PAGE & PAPER', 49, 60, 'book')]
 def shops(W):
-    y = L2
+    import shopfit; y = L2
     for name, x0, x1, kind in SHOPS:
         with W.z('duty' if kind == 'duty' else 'shop:' + kind):
             C = y + (4.2 if kind == 'duty' else 3.8); fl = dict(rest='floor_oak', cafe='floor_tile', duty='floor_marble', lux='floor_marble', watch='carpet_lounge', book='floor_oak')[kind]; wl = dict(rest='brick', cafe='plaster', duty='panel_white', lux='stone_wall', watch='wood_dark', book='paint_blue')[kind]
@@ -367,7 +367,7 @@ def shops(W):
             for x in (x0, x1): W.rbox('steel_dark' if kind != 'lux' else 'bronze', x - .22, y, -26.24, x + .22, y + 3.4, -25.76, .015, col=True)
             tw = min(9 if kind == 'duty' else 6.4, (x1 - x0) * .62); cx = (x0 + x1) / 2
             W.sign('brand', (cx + tw / 2, y + 3.78, -26.225), (-tw, 0, 0), (0, .72, 0), t=name, st=kind); W.box('emit_warm', x0 + .3, y + 3.385, -26.1, x1 - .3, y + 3.4, -26.02, faces='y'); W.area(cx, y + 3.37, -26.15, x1 - x0 - 1, .1, 14 * (x1 - x0), WARM)
-            with W.at(0, y, 0): globals()['shop_' + kind](W, x0, x1, C - y)
+            with W.at(0, y, 0): (globals().get('shop_' + kind) or getattr(shopfit, 'shop_' + kind))(W, x0, x1, C - y)
 def glassfront(W, x0, x1, a, b, frame='steel_dark'):
     """Shop glazing leaving an opening a..b."""
     for s, e in ((x0 + .22, a), (b, x1 - .22)):
@@ -375,31 +375,6 @@ def glassfront(W, x0, x1, a, b, frame='steel_dark'):
         n = max(1, round((e - s) / 1.8)); w = (e - s) / n
         for k in range(n): W.box('glass', s + k * w + .02, .1, -26.01, s + (k + 1) * w - .02, 3.36, -25.99, faces='zZ'); W.rbox(frame, s + k * w - .02, 0, -26.05, s + k * w + .02, 3.4, -25.95, .005)
         W.rbox(frame, e - .02, 0, -26.05, e + .02, 3.4, -25.95, .005); W.rbox(frame, s, 0, -26.05, e, .1, -25.95, .005); W.collide(s, 0, -26.06, e, 3.2, -25.94)
-def shop_rest(W, x0, x1, C):
-    W.wall(-60, -14.05, -59.99, -14.05, 0, .1, 'brick') if False else None
-    with W.at(-51, 0, -17.4): W.put('cafebar', 0, 0, 0, math.pi); W.pt('counter', 1.2, 0, .95, math.pi, k='rest'); W.pt('counter', -1.6, 0, .95, math.pi, k='rest'); W.pt('serve', -1.9, 0, -.95, 0, k='rest', shop='Meridian Kitchen')
-    W.put('backbar', -51, 0, -14.12, math.pi); W.sign('menu', (-48.6, 2.72, -14.16), (-4.8, 0, 0), (0, .9, 0), t='rest')
-    for x in (-58.2, -55.6): 
-        for z in (-18.2, -21.6): booth(W, x + .6, z)
-    for x in (-46.4, -44):
-        for z in (-19.5, -22.2, -24.6): cafe_table(W, x, 0, z, 2, .4)
-    for x in (-52.4, -49.6):
-        for z in (-21.0, -24.0): cafe_table(W, x, 0, z, 4, .2)
-    for x in (-57.6, -52.4, -49.6, -45.2):
-        for z in (-19.8, -23.4): W.put('ph.light.pendant-industrial', x, C - W.meta['dims']['light.pendant-industrial'][1][1], z, 0, solid=False); W.area(x, C - 1.0, z, .35, .35, 38, WARM)
-    W.area(-51, C - .1, -20, 16, 10, 260, WARM)
-    for x in (-42.9,): W.put('ph.plant.floor-02', x, 0, -25.2, 1, 1.3)
-    W.put('podium', -47.8, 0, -25.3, math.pi, .7)
-def booth(W, x, z):
-    W.put('booth_table', x, 0, z, math.pi / 2)
-    for s in (-1, 1): 
-        with W.at(x, 0, z + s * .95, 0 if s < 0 else math.pi): W.put('booth_sofa', 0, 0, 0); [W.pt('cafeseat', q, 0, -.1, 0, h=.46) for q in (-.4, .4)]
-def shop_cafe(W, x0, x1, C):
-    with W.at(-34, 0, -17.2): W.put('cafebar', 0, 0, 0, math.pi); W.pt('counter', .8, 0, .95, math.pi, k='cafe'); W.pt('counter', -1.4, 0, .95, math.pi, k='cafe'); W.pt('serve', -1.9, 0, -.95, 0, k='cafe', shop='Café Linden')
-    W.put('backbar', -34, 0, -14.12, math.pi); W.sign('menu', (-31.6, 2.72, -14.16), (-4.8, 0, 0), (0, .9, 0), t='cafe')
-    for x, z in ((-40, -19), (-40, -22), (-40, -24.8), (-37, -21), (-37, -24.2), (-34, -22), (-34, -24.9), (-31, -21), (-31, -24.2), (-28.2, -19), (-28.2, -22), (-28.2, -24.8)): cafe_table(W, x, 0, z, 2, x * .7)
-    for a in np.arange(x0 + 1.5, x1, 2.2): W.put('ph.light.pendant-modern', a, C - W.meta['dims']['light.pendant-modern'][1][1], -17.6, 0, solid=False)
-    downlights(W, x0 + .6, -25.4, x1 - .6, -14.6, C, 6, 4, 420, WARM); W.box('green_wall', x0 + .13, .9, -25, x0 + .2, 3.2, -18, faces='X')
 def shop_duty(W, x0, x1, C):
     # serpentine: curved light coves, perfume islands, gondolas, perimeter walls
     for i, x in enumerate(np.arange(-22, 23, 5.5)): W.put('island', x, 0, -20 + (1.6 if i % 2 else -1.4)); W.area(x, C - .1, -20 + (1.6 if i % 2 else -1.4), 1.2, 1.2, 60, NEUT)
@@ -419,26 +394,6 @@ def shop_duty(W, x0, x1, C):
         for a, b in zip(P[:-1], P[1:]): W.poly('emit_white', [(a[0], a[1], a[2] - .09), (b[0], b[1], b[2] - .09), (b[0], b[1], b[2] + .09), (a[0], a[1], a[2] + .09)], (0, -1, 0))
         for k in range(4): W.area(-19.5 + 13 * k, C - .05, -20 + off, 12, .3, 230, NEUT)
     downlights(W, x0 + 1, -25.6, x1 - 1, -14.4, C, 12, 3, 700, NEUT)
-def shop_lux(W, x0, x1, C):
-    glassfront(W, x0, x1, 30, 34, 'bronze')
-    for x in (27.8, 36.2): W.put('plinth', x, 0, -24.7, .3); W.put('cloth_rail', x, 0, -17.5, math.pi / 2)
-    for x in (29.4, 32, 34.6): W.put('plinth', x, 0, -20.2, .1 * x)
-    for x in (28.6, 32, 35.4): W.rbox('wood_dark', x - 1.4, .3, -14.5, x + 1.4, 2.7, -14.1, .01); [W.box('emit_warm', x - 1.3, .6 + k * .7 + .55, -14.6, x + 1.3, .6 + k * .7 + .56, -14.52, faces='yz') for k in range(3)]; [W.rbox('leather_tan' if (k + j) % 2 else 'leather_black', x - 1.0 + j * .7, .62 + k * .7, -14.58, x - .65 + j * .7, .9 + k * .7, -14.44, .03) for k in range(3) for j in range(3)]
-    W.put('till', 35.2, 0, -16.2, math.pi, .85); W.pt('counter', 35.2, 0, -15.3, math.pi, k='shop'); W.put('ph.sofa.two-seat', 32, 0, -17.2, math.pi); downlights(W, x0 + .5, -25.6, x1 - .5, -14.4, C, 5, 5, 420, WARM)
-    for x, z in ((31, -22.4), (33.5, -18.6), (29, -18.9)): W.pt('browse', x, 0, z, x)
-def shop_watch(W, x0, x1, C):
-    glassfront(W, x0, x1, 41.8, 45.2, 'bronze')
-    for x in (39.6, 47.4): W.put('vitrine', x, 0, -24.8); [W.put('vitrine', x, 0, z, math.pi / 2) for z in (-22, -19.4)]
-    for x in (42.4, 44.6): W.put('vitrine', x, 0, -20.6)
-    W.rbox('gold', 38.4, 1.0, -14.16, 48.6, 1.02, -14.1, .003); W.sign('ad', (47.5, 1.0, -14.15), (-8, 0, 0), (0, 2.2, 0), i=5); W.put('till', 43.5, 0, -15.8, math.pi, .9); W.pt('counter', 43.5, 0, -14.9, math.pi, k='shop'); downlights(W, x0 + .5, -25.6, x1 - .5, -14.4, C, 5, 5, 300, WARM)
-    for x, z in ((41, -22), (46, -20), (43.5, -22)): W.pt('browse', x, 0, z, x)
-def shop_book(W, x0, x1, C):
-    for z in (-24.6, -22.1, -19.6, -17.1): W.put('wall_book', x1 - .13, 0, z, -math.pi / 2)
-    for x in (51.2, 53.8, 56.4): W.put('wall_book', x, 0, -14.12, math.pi)
-    for x in (52.0, 55.4):
-        for z in (-18.2, -20.8, -23.4): W.put('gond_book', x, 0, z, math.pi / 2); W.pt('browse', x + 1.1, 0, z, -math.pi / 2)
-    W.put('till', 50.4, 0, -21.4, math.pi / 2, .85); W.pt('counter', 49.6, 0, -21.4, math.pi / 2, k='shop'); W.pt('serve', 51.3, 0, -21.4, -math.pi / 2, k='shop', shop='Page & Paper'); downlights(W, x0 + .5, -25.6, x1 - .5, -14.4, C, 5, 5, 460, NEUT)
-
 # ======================================================================================================= CONCOURSE
 def concourse(W):
     y = L2; X0, X1, Z0, Z1 = -110, 110, -46, -26
@@ -558,7 +513,7 @@ def gate(W, gt, y):
                 if z == -44.0: seat(W, 'seat4', xx, y, z, math.pi)
                 else: seat(W, 'seat4', xx, y, z, 0 if z == -38.4 else math.pi); 
         W.put('ph.plant.floor-02', span[0] + .2, y, -42.4, 1, 1.5); W.put('ph.plant.floor-tall', bx + 7.2, y, -44.6, 2, 1.5)
-        for q in (8.5, 10.0): W.put('ph.sofa.two-seat', bx + q + .6, y, -40.5 + (q - 8.5) * 0, 0) if q < 9 and bx + 11 < 109 else None
+        for q in (8.5, 10.0): W.put('ph.sofa.two-seat', bx + q + .6, y, -40.5, math.pi) if q < 9 and bx + 11 < 109 else None
 
 # ======================================================================================================= LEVEL 1 PUBLIC
 def arrivals(W):
@@ -695,6 +650,7 @@ def backstage(W):
         ops = [(3, 8.4, 4.2), (12, 17.4, 4.2), (22, 27.4, 4.2), (30, 31.2, 2.15)]; W.wall(-60, -46, -26.5, -46, 0, C + .5, None, 'concrete', .3, op=ops, lm=5, reveal='steel_dark')
         for z in np.arange(-42, 8, 7): strip(W, -58, C - .5, z - .06, -29, z + .06, 'emit_cool', 420, COOL); W.rbox('metal_white', -58, C - .5, z - .1, -29, C - .4, z + .1, .01)
         door(W, -29.4, -46, 0, 0, 1.1, 2.1, 'swing', 'APRON ACCESS', 'paint_yellow', staff=True)
+        import shopfit; shopfit.baggage_hall(W, C)
         for x in (-54, -42):
             for z in (-34, -22, -10, 2): W.rbox('concrete_dark', x - .35, 0, z - .35, x + .35, C, z + .35, .03, col=True); W.box('paint_yellow', x - .36, 0, z - .36, x + .36, 1.1, z + .36, faces='xXzZ')
         conveyor(W, [(-57.5, 3), (-57.5, -38)], .9); conveyor(W, [(-48, 5), (-48, -36)], 1.1); conveyor(W, [(-36, 5), (-36, -36)], .9); conveyor(W, [(-57, 4.6), (-36, 4.6)], 2.6)

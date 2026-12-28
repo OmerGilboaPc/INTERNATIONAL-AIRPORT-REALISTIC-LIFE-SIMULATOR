@@ -118,10 +118,11 @@ const LIGHT_MAPS = /* glsl */`
     float so = clamp(lum3(localE) / max(uEnvLum, .02), 0., 1.); so = mix(1., min(1., so * 1.25), .85 - .35 * (1. - material.roughness)); er *= so;
     #ifdef FLOOR
       if (uReflOn > .5 && uReflPass < .5 && abs(vWPos.y - uReflY) < .06) {
-        vec2 suv = gl_FragCoord.xy / uRes; suv += (wN.xz) * vec2(.06, -.06) * 0.6;
-        float hgt = textureLod(uRefl, suv, 3.).a; float dist = length(vViewPosition);
+        vec2 suv = gl_FragCoord.xy / uRes; { vec3 dn = geometryNormal - normalize(vNormal); suv = vec2(1. - suv.x, suv.y) + vec2(-dn.x, dn.y) * .036; } // a mirrored camera sees left and right swapped
+        vec2 hp = 7. / uRes; float hgt = min(textureLod(uRefl, suv - vec2(0., hp.y), 1.5).a, min(textureLod(uRefl, suv + vec2(hp.x, -hp.y), 1.5).a, textureLod(uRefl, suv - hp, 1.5).a)); // lowest nearby, so the blur stays tight where things touch the floor
+        float dist = length(vViewPosition);
         float cone = material.roughness * material.roughness * 26. * clamp(hgt, 0.02, 12.) / (1. + dist * .22) + material.roughness * .7; float lod = clamp(log2(1. + cone * uRes.y / 1080. * 4.), 0., uReflLod);
-        vec4 pr = textureLod(uRefl, suv, lod); vec2 px = exp2(lod) / uRes; pr.rgb += textureLod(uRefl, suv + vec2(px.x, px.y * .6), lod).rgb + textureLod(uRefl, suv - vec2(px.x, px.y * .6), lod).rgb; pr.rgb /= 3.;
+        vec2 px = exp2(lod) / uRes; suv.y -= px.y * .8; vec4 pr = textureLod(uRefl, suv, lod); pr.rgb += textureLod(uRefl, suv + vec2(px.x, px.y * .6), lod).rgb + textureLod(uRefl, suv - vec2(px.x, px.y * .6), lod).rgb; pr.rgb /= 3.;
         er = mix(er, pr.rgb, 1. - smoothstep(.55, .8, material.roughness));
       }
     #endif

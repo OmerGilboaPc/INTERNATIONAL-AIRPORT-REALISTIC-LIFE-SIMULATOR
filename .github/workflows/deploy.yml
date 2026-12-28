@@ -28,9 +28,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - run: npx playwright install --with-deps chromium
-      - name: Browser tests
-        run: npm test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist
+          retention-days: 3
       - name: Is GitHub Pages switched on?
         id: pages
         env:
@@ -42,8 +44,31 @@ jobs:
         with:
           path: dist
 
-  deploy:
+  # One machine per file: they have no graphics card, so every test draws on the processor.
+  test:
     needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        file: [controls, journey, life, save, world]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      - run: npx playwright install --with-deps chromium
+      - run: node --test tests/${{ matrix.file }}.test.mjs
+
+  deploy:
+    needs: [build, test]
     if: needs.build.outputs.pages == 'true'
     runs-on: ubuntu-latest
     permissions:

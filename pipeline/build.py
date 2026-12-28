@@ -4,11 +4,11 @@ import numpy as np
 import mats
 from terminal import *
 from props import build_props, load_ph, PH
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); OUT = ROOT + '/public/assets/world'; TMP = os.path.dirname(os.path.abspath(__file__)) + '/out'
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); OUT = ROOT + '/public/assets/world'; TMP = os.environ.get('BAKE_DIR') or os.path.dirname(os.path.abspath(__file__)) + '/out'
 VOL = dict(o=[-112, .5, -48], d=[2.0, 1.6, 2.0], n=[113, 12, 57])
 
 def make(a):
-    A = Atlas(2048); W = World(A); build_props(W); load_ph(W, a.ph); build_terminal(W)
+    A = Atlas(2048); W = World(A); build_props(W); import shopfit; shopfit.fit(W); load_ph(W, a.ph); build_terminal(W)
     import exterior; exterior.build(W)
     pages, use = A.pack(); print('lightmap pages', pages, f'{use:.0%}'); return W, A
 
@@ -46,10 +46,19 @@ def nav(W, res=.4, r=.32):
         W.navdbg = getattr(W, 'navdbg', {}); W.navdbg[y] = G
     return floors
 
+def split_slivers(d, longest=24.0, thin=.5):
+    """Halve the long edges of very thin triangles. Long slivers lose their depth precision and show through walls."""
+    p, n, u, tri = d['p'], d['n'], d['u'], d['i'].reshape(-1, 3); ext = {k: d[k] for k in ('c', 'uv1') if d.get(k) is not None}; done = []
+    while len(tri):
+        q = p[tri]; e = np.linalg.norm(q - np.roll(q, -1, 1), axis=2); k = e.argmax(1); L = e.max(1); alt = np.linalg.norm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]), axis=1) / np.maximum(L, 1e-9); m = (L > longest) & (alt < thin); done.append(tri[~m]); tri = tri[m]; k = k[m]
+        if not len(tri): break
+        r = np.arange(len(tri)); a, b, c = tri[r, k], tri[r, (k + 1) % 3], tri[r, (k + 2) % 3]; v = len(p) + r; mid = lambda x: np.concatenate([x, (x[a] + x[b]) / 2]); p, n, u = mid(p), mid(n), mid(u); ext = {q_: mid(x) for q_, x in ext.items()}; tri = np.concatenate([np.stack([a, v, c], 1), np.stack([v, b, c], 1)])
+    return {**d, 'p': p, 'n': n, 'u': u, **ext, 'i': np.concatenate(done).reshape(-1)}
+
 def geo(a):
     t = time.time(); W, A = make(a); os.makedirs(OUT, exist_ok=True); os.makedirs(TMP, exist_ok=True)
     W.meta['voids'] = {'6.0': [(-52.2, 10, -42.6, 16.6), (68.4, -32.1, 78, -28)], '0': []}
-    st = static_meshes(W, A); n1 = write_glb(TMP + '/static.glb', [(n, m, d) for n, m, d, _ in st])
+    st = static_meshes(W, A); n1 = write_glb(TMP + '/static.glb', [(n, m, split_slivers(d)) for n, m, d, _ in st])
     pm = [(f'{p.name}|{mat}', mat, b.cat()) for p in W.protos.values() for (z, mat, _), b in sorted(p.g.bufs.items())]; n2 = write_glb(TMP + '/props.glb', pm); print('static tris', n1, 'proto tris', n2)
     inst = []
     for (zone, name), lst in sorted(W.inst.items()):
@@ -117,10 +126,12 @@ def encode(a):
     half = lambda v: v.reshape(v.shape[0] // 2, 2, v.shape[1] // 2, 2, 3).mean((1, 3))
     def level(v, name):      # tint: shares of red and blue side by side, .05 to .80 mapped to 0..1 (see src/core/lightmap.ts)
         save((np.clip(v.mean(2), 0, R) / R) ** .25, f'{OUT}/{name}.webp', 94); c = half(v); t = c.sum(2, keepdims=True); c = np.where(t > 1e-4, c / np.maximum(t, 1e-4), 1 / 3); save((np.concatenate([c[..., 0], c[..., 2]], 1) - .05) / .75, f'{OUT}/{name}_c.webp', 94)
+    W, A = make(a); from heal import charts, heal
     while os.path.exists(f'{TMP}/lm{pg}_lamp.npy'):
-        L = lambda w: np.load(f'{TMP}/lm{pg}_{w}.npy').astype(np.float32)
-        for nm, v in (('day', L('sky') + SUN * L('sun') * 3), ('lamp', L('lamp'))):
-            v = np.maximum(np.nan_to_num(v), 0)[::-1]; level(v, f'lm{pg}_{nm}'); level(half(v), f'lm{pg}_{nm}_s'); rep[f'{pg}{nm}'] = [round(float(np.percentile(v, q)), 3) for q in (50, 90, 99)]
+        L = lambda w: np.maximum(np.nan_to_num(np.load(f'{TMP}/lm{pg}_{w}.npy').astype(np.float32)), 0)
+        sets = [L('sky') + SUN * L('sun') * 3, L('lamp')]; heal(sets, charts(W, A, sets[0].shape[0] // A.size), pg)
+        for nm, v in zip(('day', 'lamp'), sets):
+            v = v[::-1]; level(v, f'lm{pg}_{nm}'); level(half(v), f'lm{pg}_{nm}_s'); rep[f'{pg}{nm}'] = [round(float(np.percentile(v, q)), 3) for q in (50, 90, 99)]
         pg += 1
     encode_volume(VOL['n'], lambda w: np.load(f'{TMP}/pr_{w}.npy'), OUT + '/probes.bin'); print('encoded', pg, 'pages', rep)
 

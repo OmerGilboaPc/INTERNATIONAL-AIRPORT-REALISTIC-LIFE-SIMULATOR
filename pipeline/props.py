@@ -8,6 +8,7 @@ def screen(g, x, y, z, w, h, tilt=0, mat='screen_idle', back='plastic_black', ry
 
 def shelf_goods(g, rnd, x0, x1, y, z, depth, hmax, pal, kind='box'):
     """Fill a shelf run with believable stock: repeated facings of the same product."""
+    if kind == 'book': from shopfit import books; return books(g, rnd, x0, x1, y, z, depth + .05, hmax)
     x = x0 + .02
     while x < x1 - .06:
         c = rnd.choice(pal); c2 = rnd.choice(pal); w = rnd.uniform(.05, .11); h = min(hmax, rnd.uniform(.1, .26)); n = rnd.randint(2, 5); d = min(depth * .8, w * rnd.uniform(.6, 1.2))
@@ -30,7 +31,6 @@ GOLDS = [(.75, .55, .25), (.9, .85, .75), (.08, .08, .09), (.55, .08, .12), (.95
 COSM = [(.93, .7, .72), (.98, .92, .9), (.85, .8, .95), (.2, .2, .22), (.9, .88, .8), (.75, .85, .9), (.95, .5, .45)]
 SPIR = [(.45, .22, .05), (.6, .35, .08), (.1, .25, .12), (.75, .75, .7), (.3, .05, .06), (.12, .12, .14), (.85, .7, .35)]
 CHOC = [(.35, .18, .1), (.75, .1, .12), (.95, .8, .3), (.2, .3, .6), (.55, .2, .5), (.95, .95, .92), (.1, .45, .35)]
-BOOK = [(.8, .2, .18), (.15, .3, .55), (.95, .8, .25), (.9, .9, .88), (.2, .45, .35), (.1, .1, .12), (.85, .5, .2), (.5, .25, .5)]
 
 def build_props(W):
     R = random.Random(7)
@@ -168,7 +168,7 @@ def build_props(W):
             for s in (0, math.pi):
                 with g.at(0, 0, 0, s): g.rbox('gloss_white', -.6, y - .02, .02, .6, y, .32, .004); g.rbox('emit_soft', -.58, y - .024, .3, .58, y - .02, .31, .001) if lv else None; shelf_goods(g, r, -.59, .59, y, .17, .2, .28, pal, kind)
         g.rbox('gloss_black', -.62, 1.52, -.05, .62, 1.6, .05, .008); g.collide(-.62, 0, -.34, .62, 1.6, .34)
-    gondola('gond_cosm', COSM, 'mix', 1); gondola('gond_spir', SPIR, 'bottle', 2); gondola('gond_choc', CHOC, 'box', 3); gondola('gond_book', BOOK, 'box', 4)
+    gondola('gond_cosm', COSM, 'mix', 1); gondola('gond_spir', SPIR, 'bottle', 2); gondola('gond_choc', CHOC, 'box', 3); gondola('gond_book', None, 'book', 4)
     def wallshelf(name, pal, kind, seed, frame='gloss_white'):
         g = W.proto(name); r = random.Random(seed); g.rbox(frame, -1.2, 0, 0, 1.2, .35, .42, .01); g.rbox(frame, -1.2, .35, 0, 1.2, 2.5, .04, .006); g.rbox(frame, -1.2, 2.42, 0, 1.2, 2.62, .44, .012); g.box('emit_soft', -1.14, 2.415, .1, 1.14, 2.42, .36, faces='y')
         for s in (-1, 1): g.rbox(frame, s * 1.18 - .02, .35, 0, s * 1.18 + .02, 2.45, .4, .006)
@@ -177,7 +177,7 @@ def build_props(W):
             g.box('emit_warm', -1.12, y - .0225, .045, 1.12, y - .0205, .06, faces='yZ') if lv else None
             shelf_goods(g, r, -1.14, 1.14, y - .004, .2, .2, .3, pal, kind)
         g.collide(-1.2, 0, 0, 1.2, 2.5, .44)
-    wallshelf('wall_cosm', COSM, 'mix', 11); wallshelf('wall_perf', GOLDS + COSM, 'bottle', 12); wallshelf('wall_spir', SPIR, 'bottle', 13, 'wood_dark'); wallshelf('wall_book', BOOK, 'box', 14, 'wood_oak'); wallshelf('wall_choc', CHOC, 'box', 15)
+    wallshelf('wall_cosm', COSM, 'mix', 11); wallshelf('wall_perf', GOLDS + COSM, 'bottle', 12); wallshelf('wall_spir', SPIR, 'bottle', 13, 'wood_dark'); wallshelf('wall_book', None, 'book', 14, 'wood_oak'); wallshelf('wall_choc', CHOC, 'box', 15)
     g = W.proto('island'); r = random.Random(21); g.lathe('gloss_white', [(0, 0), (.72, 0), (.72, .1), (.66, .12), (.66, .82), (.8, .86), (.8, .9), (0, .9)], 36); g.lathe('emit_warm', [(.79, .855), (.68, .83)], 36)
     for ring, rad, yy in ((14, .62, .9), (9, .4, 1.02), (1, 0, 1.2)):
         if rad: pass
@@ -211,8 +211,21 @@ def build_props(W):
         g.rbox('steel', -.85, 0, -.32, .85, .05, .32, .006); g.box('glass', -.85, .05, .3, .85, .5, .31, faces='zZ'); g.box('glass', -.85, .5, -.3, .85, .51, .31, faces='yY'); g.box('emit_warm', -.8, .485, .2, .8, .495, .24, faces='y'); rr = random.Random(9)
         for lv in (.06, .28):
             g.rbox('glass_rail', -.83, lv - .008, -.28, .83, lv, .28, .002)
-            for k in range(12):
-                with g.tint(rr.choice([(.72, .45, .2), (.8, .6, .35), (.35, .18, .1), (.9, .75, .6), (.75, .3, .25)])): g.sphere('vc', -.74 + k * .135, lv + .035, rr.uniform(-.1, .15), .05, 10, 6, .75)
+            for k in range(8):      # trays of croissants, buns, tarts and slices of cake
+                x = -.72 + k * .205; kind = (k + (lv > .1) * 3) % 4; g.rbox('gloss_white', x - .09, lv, -.24, x + .09, lv + .008, .24, .003)
+                for q in range(4):
+                    z = -.18 + q * .12
+                    if kind == 0:
+                        with g.tint((.5, .25, .07)): [g.sphere('vc', x + .048 * t, lv + .03, z + .016 * t * t, .026 - .011 * abs(t), 8, 6, .85) for t in (-1, -.5, 0, .5, 1)]
+                    elif kind == 1:
+                        with g.tint((.42, .19, .05)): g.sphere('vc', x, lv + .026, z, .046, 12, 8, .66)
+                        with g.tint((.75, .66, .5)): g.cyl('vc', x, lv + .05, z, .02, lv + .058, 10)
+                    elif kind == 2:
+                        with g.tint((.55, .33, .13)): g.cyl('vc', x, lv + .008, z, .036, lv + .03, 14, r1=.044)
+                        with g.tint(rr.choice([(.4, .02, .03), (.75, .5, .08), (.05, .04, .12)])): g.sphere('vc_gloss', x, lv + .032, z, .036, 12, 6, .4)
+                    else:
+                        for h, c in ((.0, (.12, .05, .025)), (.022, (.75, .68, .58)), (.03, (.12, .05, .025)), (.052, (.72, .1, .12) if lv > .1 else (.75, .68, .58))):
+                            with g.tint(c): g.box('vc', x - .055, lv + .008 + h, z - .034, x + .055, lv + .03 + h, z + .034, faces='xXzZY')
     with g.at(.4, 1.1, -.1):  # espresso machine
         g.rbox('chrome', -.42, .06, -.22, .42, .42, .22, .03); g.rbox('metal_black', -.4, .0, -.2, .4, .06, .26, .01); g.rbox('wood_dark', -.42, .42, -.2, .42, .45, .2, .01)
         for x in (-.22, .0, .22): g.cyl('chrome', x, .2, .25, .035, .28, 14); g.rod('wood_dark', (x, .23, .28), (x, .2, .42), .014, 8)
@@ -226,7 +239,7 @@ def build_props(W):
     g = W.proto('booth_sofa'); g.rbox('leather_tan', -.8, .12, -.55, .8, .44, .12, .05); g.rbox('leather_tan', -.8, .3, -.62, .8, 1.05, -.42, .06); g.rbox('wood_dark', -.8, 0, -.6, .8, .12, .05, .008)
     for k in range(7): g.rbox('leather_tan', -.79 + k * .226, .48, -.44, -.575 + k * .226, 1.0, -.38, .03)
     g.collide(-.8, 0, -.62, .8, 1.05, .1)
-    g = W.proto('booth_table'); g.rbox('wood_oak', -.65, .72, -.4, .65, .76, .4, .012); g.cyl('metal_black', 0, 0, 0, .25, .02, 24); g.cyl('metal_black', 0, .02, 0, .035, .72, 12); g.cyl('gloss_white', -.3, .76, .15, .12, .775, 20); g.cyl('gloss_white', .3, .76, -.15, .12, .775, 20); g.cyl('glass', .05, .76, .0, .035, .88, 12, r1=.04); g.cyl('metal_black', 0, .76, .2, .03, .84, 10); g.collide(-.65, 0, -.4, .65, .78, .4)
+    g = W.proto('booth_table'); g.rbox('wood_oak', -.65, .72, -.4, .65, .76, .4, .012); g.cyl('metal_black', 0, 0, 0, .25, .02, 24); g.cyl('metal_black', 0, .02, 0, .035, .72, 12); g.collide(-.65, 0, -.4, .65, .78, .4)
     g = W.proto('desk'); g.rbox('wood_oak', -.8, .71, -.4, .8, .74, .4, .008)
     for s in (-1, 1): g.rbox('metal_white', s * .76 - .025, 0, -.36, s * .76 + .025, .71, -.31, .004); g.rbox('metal_white', s * .76 - .025, 0, .31, s * .76 + .025, .71, .36, .004)
     for s in (-.29, .29): screen(g, s, 1.02, -.12, .54, .32, 0, 'screen_app', ry=-s * .5); g.rbox('metal_black', s - .02, .74, -.18, s + .02, .95, -.15, .004)
@@ -304,7 +317,9 @@ def load_ph(W, folder):
     cols = json.load(open(folder + '/avg.json'))
     for f in sorted(glob.glob(folder + '/*.glb')):
         name = os.path.basename(f)[:-4]; g = W.proto('ph.' + name); lo = np.full(3, 1e9); hi = -lo
+        turn = np.diag([-1., 1., -1., 1.]) if name.split('.')[0] in ('chair', 'sofa', 'stool') else np.eye(4)      # these come with their back towards +z; ours face +z
         for k, (M, p, n, u, idx, mt) in enumerate(read_glb(f)):
+            M = turn @ M
             mat = f"ph:{mt['name']}"; PH[mat] = cols.get(mt['name'], [.5, .5, .5])
             with g.at(m=M): g._emit(mat, p, n, u, idx)
             q = p @ M[:3, :3].T + M[:3, 3]; lo = np.minimum(lo, q.min(0)); hi = np.maximum(hi, q.max(0))

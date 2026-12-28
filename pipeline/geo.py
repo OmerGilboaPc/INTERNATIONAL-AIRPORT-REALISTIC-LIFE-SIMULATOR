@@ -115,10 +115,10 @@ class Geo:
         self.buf(mat, lm is not None).add(P, N, u, idx, lm, self.col)
 
     # ---- flat pieces -------------------------------------------------------------------------------------------
-    def quad(self, mat, o, u, v, lm=0, uvo=None, uvs=1.0, two=False):
-        """Quad o, o+u, o+u+v, o+v; normal = u x v. lm = lightmap texels per metre (0: probe lit)."""
+    def quad(self, mat, o, u, v, lm=0, uvo=None, uvs=1.0, two=False, grow=(0, 0)):
+        """Quad o, o+u, o+u+v, o+v; normal = u x v. lm = lightmap texels per metre (0: probe lit). grow: extra length at both ends of v that the light map ignores."""
         o, u, v = (np.asarray(t, float) for t in (o, u, v)); n = norm(np.cross(u, v)); lu, lv = np.linalg.norm(u), np.linalg.norm(v)
-        p = np.array([o, o + u, o + u + v, o + v])
+        e = norm(v); p = np.array([o - e * grow[0], o + u - e * grow[0], o + u + v + e * grow[1], o + v + e * grow[1]])
         if uvo is None:
             # world aligned so tiles run through neighbouring quads
             W = p @ self.M[:3, :3].T + self.M[:3, 3]; wu = norm(self.M[:3, :3] @ u); wv = norm(self.M[:3, :3] @ v)

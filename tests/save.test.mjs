@@ -1,9 +1,9 @@
 import { test, before, after } from 'node:test'; import assert from 'node:assert/strict'; import { open } from './helpers.mjs';
 // The visit is kept in the browser: leaving the page or losing the graphics context must not lose it.
-let s; before(async () => { s = await open('q=low&h=10'); }); after(() => s?.close()); const ev = (f, a) => s.page.evaluate(f, a); const LONG = { timeout: 240000 };
-const ready = () => s.page.waitForFunction('window.ready', null, LONG); const playing = () => s.page.waitForFunction(() => game.playing, null, LONG);
-// Without a graphics card the queue of undrawn frames can hold up the page change for a long time, so drawing stops first.
-const reload = async () => { await ev(() => { game.gone = true; }); await s.page.reload({ timeout: 240000 }); await ready(); };
+let s; before(async () => { s = await open('q=low&h=10'); await ready(); }); after(() => s?.close()); const ev = (f, a) => s.page.evaluate(f, a); const LONG = { timeout: 240000 };
+const ready = async () => { await s.page.waitForFunction('window.ready', null, LONG); await ev(() => { game.gone = true; }); }; const playing = () => s.page.waitForFunction(() => game.playing, null, LONG);
+// Nothing here depends on the picture. Without a graphics card undrawn frames hold up the page change for minutes, so drawing stops at once.
+const reload = async () => { await s.page.reload({ timeout: 240000 }); await ready(); };
 const state = () => ev(() => ({ now: game.now, p: game.player.world.toArray(), label: game.play.trip?.label, city: game.play.trip?.t.out.city, wallet: game.play.wallet, playing: game.playing, sec: game.play.trip?.sec }));
 
 test('leaving the page keeps the visit, Continue brings it back', async () => {

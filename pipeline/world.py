@@ -59,8 +59,9 @@ class World(Geo):
                     n = max(1, int(math.ceil((s1 - s0) / 40)))
                     for k in range(n):
                         a0, a1 = s0 + (s1 - s0) * k / n, s0 + (s1 - s0) * (k + 1) / n
-                        if side > 0: self.quad(mt, (a0, h0, z), (a1 - a0, 0, 0), (0, h1 - h0, 0), lm)
-                        else: self.quad(mt, (a1, h0, z), (a0 - a1, 0, 0), (0, h1 - h0, 0), lm)
+                        g = (.012 if h0 == 0 else 0, .012 if h1 == H else 0)       # reach a little into floor and ceiling so no light shows through the joint
+                        if side > 0: self.quad(mt, (a0, h0, z), (a1 - a0, 0, 0), (0, h1 - h0, 0), lm, grow=g)
+                        else: self.quad(mt, (a1, h0, z), (a0 - a1, 0, 0), (0, h1 - h0, 0), lm, grow=g)
                 s = 0
                 for o0, o1, oh, sill in ops: q(s, o0, 0, H); q(o0, o1, oh, H); q(o0, o1, 0, sill); s = o1
                 q(s, L, 0, H)
