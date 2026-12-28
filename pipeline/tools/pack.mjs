@@ -1,0 +1,16 @@
+// Packs a plain GLB into the runtime mesh container (.amb): quantised, meshopt compressed streams with a JSON header.
+import fs from 'fs'; import { MeshoptEncoder as E } from 'meshoptimizer';
+await E.ready; const [src, dst] = process.argv.slice(2); const b = fs.readFileSync(src); const jl = b.readUInt32LE(12); const j = JSON.parse(b.subarray(20, 20 + jl)); const bin = b.subarray(28 + jl);
+const C = { 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }, N = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
+const acc = i => { const a = j.accessors[i], v = j.bufferViews[a.bufferView], T = C[a.componentType], n = a.count * N[a.type]; const s = bin.subarray(v.byteOffset, v.byteOffset + n * T.BYTES_PER_ELEMENT); return new T(s.buffer.slice(s.byteOffset, s.byteOffset + s.byteLength)); };
+const chunks = [], meshes = []; let off = 0, raw = 0; const put = u8 => { const pad = (4 - (u8.length & 3)) & 3; chunks.push(Buffer.from(u8), Buffer.alloc(pad)); const r = [off, u8.length]; off += u8.length + pad; return r; };
+const range = (f, k) => { const lo = Array(k).fill(Infinity), hi = Array(k).fill(-Infinity); for (let i = 0; i < f.length; i++) { const c = i % k; if (f[i] < lo[c]) lo[c] = f[i]; if (f[i] > hi[c]) hi[c] = f[i]; } return [lo, hi.map((h, c) => Math.max(h - lo[c], 1e-6))]; };
+for (const nd of j.nodes) {
+  const m = j.meshes[nd.mesh], p = m.primitives[0], A = p.attributes; let idx = new Uint32Array(acc(p.indices)); const [remap, vc] = E.reorderMesh(idx, true, true);
+  const pos = acc(A.POSITION), nor = acc(A.NORMAL), uv = acc(A.TEXCOORD_0), uv1 = A.TEXCOORD_1 != null ? acc(A.TEXCOORD_1) : null, col = A.COLOR_0 != null ? acc(A.COLOR_0) : null; const n = pos.length / 3;
+  const [pl, pe] = range(pos, 3), [ul, ue] = range(uv, 2); const P = new Uint16Array(vc * 4), O = new Int8Array(vc * 4), U = new Uint16Array(vc * 2), L = uv1 && new Uint16Array(vc * 2), K = col && new Uint8Array(vc * 4);
+  for (let i = 0; i < n; i++) { const r = remap[i]; if (r === 0xffffffff) continue; for (let c = 0; c < 3; c++) { P[r * 4 + c] = Math.round((pos[i * 3 + c] - pl[c]) / pe[c] * 65535); O[r * 4 + c] = Math.round(Math.max(-1, Math.min(1, nor[i * 3 + c])) * 127); } for (let c = 0; c < 2; c++) { U[r * 2 + c] = Math.round((uv[i * 2 + c] - ul[c]) / ue[c] * 65535); if (L) L[r * 2 + c] = Math.round(uv1[i * 2 + c] * 65535); } if (K) for (let c = 0; c < 4; c++) K[r * 4 + c] = col[i * 4 + c]; }
+  const enc = (a, st) => put(E.encodeVertexBuffer(new Uint8Array(a.buffer), vc, st)); const e = { n: nd.name, m: j.materials[p.material].name, v: vc, i: idx.length, pl: pl.map(x => +x.toFixed(5)), pe: pe.map(x => +x.toFixed(5)), ul: ul.map(x => +x.toFixed(5)), ue: ue.map(x => +x.toFixed(5)), P: enc(P, 8), N: enc(O, 4), U: enc(U, 4) };
+  if (L) e.L = enc(L, 4); if (K) e.C = enc(K, 4); e.I = put(E.encodeIndexBuffer(new Uint8Array(idx.buffer), idx.length, 4)); meshes.push(e); raw += vc * 24 + idx.length * 4;
+}
+const h = Buffer.from(JSON.stringify({ meshes, x: j.scenes[0].extras })); const hp = Buffer.concat([h, Buffer.alloc((4 - (h.length & 3)) & 3, 32)]); const head = Buffer.alloc(8); head.write('AMB1', 0); head.writeUInt32LE(hp.length, 4); fs.writeFileSync(dst, Buffer.concat([head, hp, ...chunks])); console.log(dst.split('/').pop(), meshes.length, 'meshes', (raw / 1e6).toFixed(1), 'MB ->', ((off + hp.length) / 1e6).toFixed(2), 'MB');
