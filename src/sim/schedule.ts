@@ -11,16 +11,16 @@ export const rnd = (seed: number) => { let s = Math.imul(seed ^ 0x9e3779b9, 0x85
 export interface Flight { no: string; al: number; city: string; iata: string; gate: string; t: number; est: number; belt: number; row: string; real: boolean; key: number; }
 /** One aircraft visit to a gate. Times in simulated minutes since day zero. */
 export interface Turn { gate: number; k: number; al: number; on: number; off: number; inb: Flight; out: Flight; wide: boolean; }
-export const PERIOD = 72, STAY = 50;     // minutes between arrivals on one stand, minutes on blocks
-const OFFSET = [4, 33, 18, 48, 62];
+export const PERIOD = 84, STAY = 48;     // minutes between arrivals on one stand, minutes on blocks
+const OFFSET = [0, 70, 50, 36, 22];
 const ROW = ['A', 'A', 'B', 'B', 'C', 'C', 'D'];
 const cache = new Map<number, Turn>();
 export function turn(g: number, k: number): Turn {
   const id = k * 8 + g; const c = cache.get(id); if (c) return c; if (cache.size > 400) cache.clear();
   const r = rnd(id * 7919 + 17), wide = g === 0; const al = wide ? [0, 5, 2, 0][Math.floor(r() * 4)] : Math.floor(r() * AIRLINES.length); const pick = () => { for (;;) { const c = CITY[Math.floor(r() * CITY.length)]; if (!!c[2] === wide) return c; } }; const a = pick(); let b = pick(); if (b === a) b = pick();
-  const on = OFFSET[g] + k * PERIOD + Math.floor(r() * 5), off = on + STAY + Math.floor(r() * 4); const n = 100 + Math.floor(r() * 880); const late = r() < .2 ? 5 * Math.ceil(r() * 4) : 0;
+  const on = OFFSET[g] + k * PERIOD + Math.floor(r() * 2), off = on + STAY; const n = 100 + Math.floor(r() * 880); const late = r() < .2 ? 5 * Math.ceil(r() * 4) : 0;
   const f = (c: [string, string, number], t: number, est: number, i: number): Flight => ({ no: `${AIRLINES[al].code} ${n + i}`, al, city: c[0], iata: c[1], gate: GATE_IDS[g], t, est, belt: 1 + (id % 3), row: ROW[al], real: true, key: id * 2 + i });
-  const t: Turn = { gate: g, k, al, on, off, wide, inb: f(a, on - late, on, 0), out: f(b, off - (late ? 5 : 0), off, 1) }; cache.set(id, t); return t;
+  const t: Turn = { gate: g, k, al, on, off, wide, inb: f(a, on - 14 - late, on - 14, 0), out: f(b, off - (late ? 5 : 0), off, 1) }; cache.set(id, t); return t;
 }
 export const currentTurn = (g: number, now: number) => turn(g, Math.floor((now - OFFSET[g] + (PERIOD - STAY) - 6) / PERIOD));
 export const nextTurn = (g: number, now: number) => turn(g, Math.floor((now - OFFSET[g] + (PERIOD - STAY) - 6) / PERIOD) + 1);
@@ -32,5 +32,5 @@ export function board(now: number, dep: boolean, n: number): Flight[] {
 }
 export type Tone = 'n' | 'g' | 'y' | 'r';
 export function depStatus(f: Flight, now: number): [string, Tone] { const d = f.est - now; if (d <= 0) return ['Departed', 'n']; if (d <= 5) return ['Gate closed', 'r']; if (d <= 11) return ['Final call', 'r']; if (d <= 28) return ['Boarding', 'g']; if (f.est > f.t + 1) return ['Delayed ' + clock(f.est), 'y']; if (d <= 45) return ['Go to gate', 'g']; return d < 170 ? ['Check-in ' + f.row, 'n'] : ['On time', 'n']; }
-export function arrStatus(f: Flight, now: number): [string, Tone] { const d = f.est - now; if (d <= -6) return ['Baggage on belt ' + f.belt, 'g']; if (d <= 0) return ['Landed', 'g']; if (d <= 12) return ['Landing', 'y']; if (f.est > f.t + 1) return ['Expected ' + clock(f.est), 'y']; return ['On time', 'n']; }
+export function arrStatus(f: Flight, now: number): [string, Tone] { const d = f.est - now; if (d <= -20) return ['Baggage on belt ' + f.belt, 'g']; if (d <= 0) return ['Landed', 'g']; if (d <= 7) return ['Landing', 'y']; if (f.est > f.t + 1) return ['Expected ' + clock(f.est), 'y']; return ['On time', 'n']; }
 export const clock = (m: number) => { const t = ((Math.floor(m) % 1440) + 1440) % 1440; return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; };

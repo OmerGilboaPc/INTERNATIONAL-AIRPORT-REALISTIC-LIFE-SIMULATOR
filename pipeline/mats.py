@@ -124,6 +124,12 @@ m('ac_strut', '#d9dadb', .35, .3)
 m('ac_hub', '#c4c7ca', .38, .7)
 m('mark_white_s', '#f2f2f2', .4)
 m('louvre', '#8f9498', .5, .6, 'louvre', .5)
+m('carpaint', '#ffffff', .2, .12)
+m('car_glass', '#0a0d10', .05)
+m('car_head', '#ffffff', .2, 0, e=2.6, ec='#f4f8ff')
+m('car_tail', '#c01818', .2, 0, e=1.1, ec='#ff1a10')
+m('plate', '#e9e9e2', .45)
+m('belt', '#26282a', .75, 0, 'carpet', .4)
 def hexlin(h):
     c = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]; return [x / 12.92 if x <= .04045 else ((x + .055) / 1.055) ** 2.4 for x in c]
 def export(path): json.dump(M, open(path, 'w'), separators=(',', ':'))

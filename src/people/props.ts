@@ -18,7 +18,7 @@ export const CASE_COL = ['#20242a', '#2b3a55', '#7a2230', '#5a6b58', '#c0b8a8', 
 export class Props {
   group = new THREE.Group(); pools = new Map<string, Pool>();
   constructor(private air: Airport, private crowd: Crowd) {
-    for (const [n, m] of [['case_l', 70], ['case_m', 90], ['case_s', 60], ['case_handle', 180], ['duffel', 30], ['trolley', 24], ['tray', 30]] as [string, number][]) this.fromProto(n, m);
+    for (const [n, m] of [['case_l', 150], ['case_m', 160], ['case_s', 130], ['case_handle', 180], ['duffel', 30], ['trolley', 24], ['tray', 30]] as [string, number][]) this.fromProto(n, m);
     const strap = (x: number) => { const g = new THREE.TorusGeometry(.17, .016, 6, 14, Math.PI); g.rotateY(Math.PI / 2); g.rotateX(0); g.scale(1, 1.05, .78); g.translate(x, .02, .10); return g.toNonIndexed(); };
     this.make('pack', mergeGeometries([box(.29, .43, .15, .055, 0, 0, -.05), box(.23, .22, .06, .028, 0, -.07, -.145), box(.10, .03, .03, .01, 0, .225, -.03), strap(.085), strap(-.085)].map(strip))!, { rough: .85, tint: true, max: 90 });
     this.make('handbag', mergeGeometries([box(.29, .20, .10, .03, 0, -.30, 0), (() => { const g = new THREE.TorusGeometry(.085, .008, 6, 16, Math.PI); g.translate(0, -.21, 0); return g.toNonIndexed(); })()].map(strip))!, { rough: .5, tint: true, max: 60 });
@@ -46,6 +46,7 @@ export class Props {
   }
   /** A rolling case. tilt 0 stands upright; yaw points from the wheels towards the hand. */
   case(kind: number, x: number, y: number, z: number, yaw: number, tilt: number, c: THREE.Color, handle = 1) { const n = CASES[kind]; Q.setFromEuler(E.set(tilt, yaw, 0, 'YXZ')); E.order = 'XYZ'; M.compose(V.set(x, y, z), Q, O); this.put(n, M, c); if (handle > .05) { N.makeTranslation(0, CH[n] - .48 * (1 - handle), -.08 + kind * .01); M.multiply(N); this.put('case_handle', M); } }
+  raw(kind: number, m: THREE.Matrix4, c: THREE.Color) { this.put(CASES[kind], m, c); }
   lying(kind: number, x: number, y: number, z: number, yaw: number, c: THREE.Color) { Q.setFromEuler(E.set(Math.PI / 2, yaw, 0, 'YXZ')); E.order = 'XYZ'; M.compose(V.set(x, y + .14, z), Q, O); this.put(CASES[kind], M, c); }
   at(name: string, x: number, y: number, z: number, yaw: number, c?: THREE.Color) { M.compose(V.set(x, y, z), Q.setFromEuler(E.set(0, yaw, 0)), O); this.put(name, M, c); }
 }
