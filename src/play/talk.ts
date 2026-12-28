@@ -1,18 +1,17 @@
 // What people say when the player speaks to them.
+import DATA from '../data/lines.json';
 import { Agent } from '../sim/agent';
-import { clock, Flight } from '../sim/schedule';
-const P = <T>(l: T[]) => l[Math.floor(Math.random() * l.length)];
-export function line(a: Agent, now: number, extra: { gateOf?: string; wait?: number } = {}): [string, string] {
-  const f: Flight | null = a.flight, left = f ? Math.round(f.est - now) : 0; const r = a.role;
-  if (r === 'patrol' || r.startsWith('arch') || a.staff && a.actor.v.kind === 'guard') return ['Security', P(['Please keep your bags with you at all times.', 'Everything is quiet today. Enjoy your trip.', 'Security is on the upper level, straight past the check-in rows.', 'If you see an unattended bag, tell one of us.', 'Staff areas need a badge. Follow the yellow signs instead.'])];
-  if (r === 'gate') return ['Gate agent', extra.gateOf || P(['We start boarding about half an hour before departure.', 'Please have your boarding pass ready.', 'You can watch the turnaround from the windows by the gate.'])];
-  if (a.actor.v.kind === 'cook') return ['Barista', P(['What can I get you?', 'Coffee is fresh. The kitchen closes late today.', 'Find a table, we will bring it over.'])];
-  if (a.staff && /vest/.test(a.actor.v.kind || '')) return ['Baggage crew', P(['Mind the belts. Bags for three flights are coming through.', 'We have forty minutes to turn an aircraft around.', 'Each bag is scanned before it goes on a dolly.'])];
-  if (a.staff && a.actor.v.kind === 'lanyard') return ['Operations', P(['We track every stand from here.', 'Runway two seven left is in use.', 'Two arrivals on approach, one pushing back.'])];
-  if (a.staff) return ['Airport staff', P(['Good to see you. How can I help?', 'Self-service kiosks are along the west side of the hall.', 'Gates A1 to A5 are past duty free.', 'The information desk can show you the way.'])];
-  if (r === 'greeter') return ['Visitor', P(['I am waiting for my sister. Her flight just landed.', 'I made this sign myself.', 'They should come out through customs any minute.'])];
-  if (f && a.flight && a.stage >= 0 && f.est > now) return ['Passenger', P([`I am flying to ${f.city} at ${clock(f.est)}.`, left > 60 ? `My flight to ${f.city} is not for ${Math.floor(left / 60)} hour${left >= 120 ? 's' : ''} yet, so I have time for a coffee.` : left > 30 ? `Boarding for ${f.city} starts soon at gate ${f.gate}.` : `They are boarding for ${f.city} now. I have to run.`, `Gate ${f.gate}, right? I keep checking the board.`, 'The light in this hall is lovely in the evening.', 'I always bring too much luggage.', 'Have you seen a free charging point anywhere?'])];
-  return ['Passenger', P(['I just landed. It is good to stand up again.', f ? `We came in from ${f.city}. It was a smooth flight.` : 'I am just looking around.', 'Do you know where the lifts are?', 'I am waiting for my bag.', 'I love watching the aircraft from here.'])];
+import { Turn } from '../sim/schedule';
+const L = (DATA as any).lines as Record<string, string[]>; const P = (...k: string[]) => { const l = k.flatMap(q => L[q]); return l[Math.floor(Math.random() * l.length)]; };
+const fill = (t: string, city = '', gate = '') => t.replace('{city}', city).replace('{gate}', gate);
+/** Speaker and text for a person the player addresses. `t` is the flight handled at the gate the person works at. */
+export function line(a: Agent, now: number, t: Turn | null): [string, string] {
+  const f = a.flight, left = f ? Math.round(f.est - now) : 0, r = a.role, k = a.actor.v.kind || '';
+  if (r === 'patrol' || r.startsWith('arch') || a.staff && k === 'guard') return ['Security', L.security[Math.floor(Math.random() * 5)]];
+  if (r === 'gate') return ['Gate agent', t ? fill(t.out.est - now > 30 ? L.gate[4] : L.gate[3], t.out.city) : L.gate[Math.floor(Math.random() * 3)]];
+  if (k === 'cook') return ['Barista', P('barista')]; if (a.staff && /vest/.test(k)) return ['Baggage crew', P('bags')]; if (a.staff && k === 'lanyard') return ['Operations', P('ops')]; if (a.staff) return ['Airport staff', P('staff')]; if (r === 'greeter') return ['Visitor', P('greeter')];
+  if (f && f.est > now && !(f as any).inb && a.stage >= 0 && f.gate) return ['Passenger', fill(Math.random() < .45 ? L[left > 50 ? 'early' : left > 30 ? 'soon' : 'late'][0] : P('flying'), f.city, f.gate)];
+  return ['Passenger', fill(f ? P('landed') : L.landed[5 - Math.floor(Math.random() * 2)], f?.city)];
 }
 export const MENU: Record<string, { title: string; items: [string, number, string][] }> = {
   cafe: { title: 'Café', items: [['Flat white', 4.2, 'cup'], ['Filter coffee', 3.4, 'cup'], ['Green tea', 3.6, 'cup'], ['Fresh orange juice', 4.9, 'cup'], ['Butter croissant', 3.2, 'food'], ['Chicken sandwich', 7.9, 'food'], ['Almond cake', 4.8, 'food']] },

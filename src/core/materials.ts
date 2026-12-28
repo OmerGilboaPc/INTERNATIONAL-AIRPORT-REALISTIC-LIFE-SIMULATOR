@@ -16,7 +16,8 @@ export function material(name: string, x: MatCtx = {}): THREE.Material {
   const key = [name, x.envKey || '', x.page ?? -1, x.outdoor ? 'o' : '', x.vcolor ? 'v' : '', x.extraKey || ''].join('|'); const hit = cache.get(key); if (hit) return hit;
   let m: THREE.Material; const lm = x.lm && (x.page ?? -1) >= 0 ? x.lm : undefined; const base: ShadeOpts = { env: x.env, lm, outdoor: x.outdoor, key: x.extraKey, ...x.extra };
   if (name.startsWith('screen')) { const s = x.screens?.(name); if (s) { cache.set(key, s); return s; } }
-  if (name.startsWith('ph:')) {
+  if (name === 'multi') m = enhance(new THREE.MeshStandardMaterial({ vertexColors: true }), { ...base, surf: true, key: (x.extraKey || '') + 'multi' });
+  else if (name.startsWith('ph:')) {
     const p = ph[name.slice(3)] || {}; const s = new THREE.MeshStandardMaterial({ roughness: p.rough ?? 1, metalness: p.rt ? p.metal ?? 0 : 0, side: p.two ? THREE.DoubleSide : THREE.FrontSide }); s.color.setRGB(...((p.c || [1, 1, 1]).slice(0, 3) as [number, number, number]));
     if (p.ct) s.map = tex('ph/' + p.ct, { srgb: true, flip: false }); if (p.nt) s.normalMap = tex('ph/' + p.nt, { flip: false }); if (p.rt) { s.roughnessMap = tex('ph/' + p.rt, { flip: false }); s.metalnessMap = s.roughnessMap; } if (p.alpha !== 'OPAQUE' && p.alpha) { s.alphaTest = .45; s.side = THREE.DoubleSide; }
     m = enhance(s, base);
@@ -58,5 +59,5 @@ function cityShader(name: string): Partial<ShadeOpts> {
 /** Rebind reflection probe textures after they were captured. */
 export function bindEnv(envs: Map<string, ZoneEnv>) { for (const [k, m] of cache) { const e = envs.get(k.split('|')[1]); const s = m as THREE.MeshStandardMaterial; if (e && s.isMeshStandardMaterial && s.envMap !== e.tex.value) { const had = !!s.envMap; s.envMap = e.tex.value; if (had !== !!s.envMap) s.needsUpdate = true; } } }
 /** Lamp level drives every emitter. */
-export function setLamps(level: number) { for (const e of emitters) e.m.color.copy(e.c).multiplyScalar(e.e * (.25 + .75 * level)); }
+export function setLamps(level: number) { G.uLampE.value = .25 + .75 * level; for (const e of emitters) e.m.color.copy(e.c).multiplyScalar(e.e * (.25 + .75 * level)); }
 export const allMaterials = () => [...cache.values()]; export { G };

@@ -14,6 +14,7 @@ import { Agent } from './sim/agent';
 import { Nav, P3 } from './sim/nav';
 import { Ops } from './sim/ops';
 import { Traffic } from './sim/traffic';
+import { Apron } from './sim/apron';
 import { AircraftKit } from './world/aircraft';
 import { FlightRide } from './sim/flight';
 import { Cabins } from './world/cabin';
@@ -28,7 +29,7 @@ export class Game {
     this.now = +(this.q.get('h') || 10) * 60; await this.nav.load(e.air.data); this.machines = new Machines(e.air); e.scene.add(this.machines.group); this.ops = new Ops(kit, e.air, veh); e.scene.add(this.ops.group); this.traffic = new Traffic(veh, e.air.col); veh.setParked(e.air.data.meta.parked); this.ops.update(.01, this.now, e.cam.position, 1, 0); this.fleet.end();
     this.input = new Input(canvas); this.player = new Player(this.crowd, e.air.col, e.cam, this.input); this.player.ceiling = () => this.ceiling(); await texturesReady(); e.air.signs.now = this.now; e.setTime(this.now / 60, true);
     if (!this.q.has('cast')) {
-      this.props = new Props(e.air, this.crowd); e.scene.add(this.props.group); e.hideForProbe = [this.crowd.group, this.props.group, veh.group, this.ops.group]; this.life = new Life(e.air, this.crowd, this.nav, this.props); this.life.scale = this.crowdScale(tier); this.ride = new FlightRide(this, this.cabins); this.life.ops = { docked: g => this.ops.docked(g) && !!this.ops.atGate(g), bridge: g => this.ops.walkway(g), boarded: (g, a) => this.seatPassenger(g, a) }; this.ops.onDoor = t => this.life.deboard(t); this.life.events.push((k, i) => { if (k === 'egate' || k === 'scan') this.machines.openFlap(k, i); }); this.life.populate(this.now);
+      this.props = new Props(e.air, this.crowd); e.scene.add(this.props.group); e.notInMirror = [veh.group, this.ops.group]; e.hideForProbe = [this.crowd.group, this.props.group, veh.group, this.ops.group]; this.life = new Life(e.air, this.crowd, this.nav, this.props); this.life.scale = this.crowdScale(tier); this.ride = new FlightRide(this, this.cabins); this.life.ops = { docked: g => this.ops.docked(g) && !!this.ops.atGate(g), bridge: g => this.ops.walkway(g), boarded: (g, a) => this.seatPassenger(g, a) }; this.ops.onDoor = t => this.life.deboard(t); this.life.events.push((k, i) => { if (k === 'egate' || k === 'scan') this.machines.openFlap(k, i); }); this.life.kerbs = () => this.traffic.kerb(); new Apron(this.life, this.ops); this.life.populate(this.now);
       this.player.setLook({ v: 'm1', top: '#2f4f78', bottom: '#23262d', hair: '#2a1c12' }); this.player.actor.on = false; this.machines.allow = d => this.mayUse(d); this.audio = new Sound(this); this.play = new Play(this); this.play.scanWorld(); this.play.ui.apply(); this.machines.sound = (k, x, y, z) => this.audio.play(k, { x, y, z }); this.player.onStep = r => this.audio.play(r ? 'run' : 'step'); this.player.onLand = () => this.audio.play('land');
     }
     document.querySelector('#load')!.classList.add('done'); (window as any).ready = true; if (this.q.has('cast')) return; if (this.q.has('shot')) return; if (this.q.has('go')) { this.enter(); this.loop(); return; } this.attract = true; this.play.ui.title(m => { this.attract = false; this.audio.start(); this.enter(); if (m === 'staff') this.play.setMode('staff'); this.play.ui.apply(); this.input.lock(); }); this.loop();

@@ -6,6 +6,7 @@ import { bindEnv, material, setTextureInfo } from '../core/materials';
 import { Volume } from '../core/volume';
 import { Collide } from './collide';
 import { Signs } from './signs';
+import { fuse } from '../core/merge';
 
 export const L2 = 6;
 export interface Pt { p: [number, number, number]; r: number; k?: string; h?: number; g?: string; n?: number; i?: number; isl?: number; shop?: string; d?: number; ax?: number; sec?: number; used?: boolean; zone?: string; }
@@ -22,7 +23,7 @@ export class Airport {
     const [w, st, pr, mean, ph] = await Promise.all([json<WorldData>('world/world.json'), loadAmb('world/static.amb'), loadAmb('world/props.amb'), json('tex/mean.json'), json('ph/ph.json')]); this.data = w; setTextureInfo(mean, ph); for (const z of [...Object.keys(PROBES), 'ext']) this.envs.set(z, makeEnv()); this.signs = new Signs(this);
     const lms = Array.from({ length: w.atlas.pages }, (_, i) => { const f = (n: string) => { const t = tex(`world/lm${i}_${n}.webp`, { full: true }); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.anisotropy = 1; return t; }; return { day: f('day'), lamp: f('lamp') }; });
     for (const m of st.meshes) { const [zone, mat, page] = m.name.split('|'); const ext = zone.startsWith('ext'); const o = new THREE.Mesh(m.geo, material(mat, { env: this.envs.get(this.envKey(zone)), envKey: this.envKey(zone), page: +page, lm: +page >= 0 ? lms[+page] : undefined, outdoor: ext && !zone.includes('near'), vcolor: false })); this.reg(o, zone, mat); }
-    for (const m of pr.meshes) { const [p] = m.name.split('|'); const l = this.protos.get(p); if (l) l.push(m); else this.protos.set(p, [m]); }
+    for (const m of pr.meshes) { const [p] = m.name.split('|'); const l = this.protos.get(p); if (l) l.push(m); else this.protos.set(p, [m]); } for (const [k, l] of this.protos) this.protos.set(k, fuse(l.map(q => ({ ...q, mat: q.mat ?? q.name.split('|')[1], geo: q.geo })), () => 0, false) as any);
     for (const [zone, name, rows] of w.inst) this.instances(zone, name, rows);
     for (const b of w.boxes) this.col.add(Collide.box(b)); for (const f of w.nav) void f;
     const voids = w.meta.voids || {}; for (const r of (w as any).walk || []) this.col.floors.push({ x0: r[0], z0: r[1], x1: r[2], z1: r[3], y: r[4], holes: voids[String(r[4])] || voids[r[4].toFixed(1)] });
@@ -34,13 +35,13 @@ export class Airport {
     o.name = zone + '|' + mat; const flat = /^(mark|decal|asphalt|concrete_apron|paving|grass)/.test(mat); const g = flat || mat.startsWith('glass') || mat.startsWith('emit') || mat.startsWith('screen'); o.castShadow = !g; o.receiveShadow = !mat.startsWith('emit'); o.matrixAutoUpdate = false; o.updateMatrix(); if (mat.startsWith('glass')) o.renderOrder = 5; const z = zone; const l = this.zones.get(z); if (l) l.push(o); else this.zones.set(z, [o]); this.group.add(o);
   }
   /** Instanced copies of a prototype. rows: x y z yaw sx sy sz per instance. */
-  instances(zone: string, name: string, rows: number[], colors?: THREE.Color[]): THREE.InstancedMesh[] {
-    if (rows.length / 7 > 60 && zone.startsWith('ext')) return this.split(zone, name, rows);
+  instances(zone: string, name: string, rows: number[], colors?: THREE.Color[], tiled = false): THREE.InstancedMesh[] {
+    if (!tiled && rows.length / 7 > 60 && zone.startsWith('ext')) return this.split(zone, name, rows);
     const parts = this.protos.get(name); if (!parts) { console.warn('no proto', name); return []; } const n = rows.length / 7; const M = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0); const out: THREE.InstancedMesh[] = []; const k = this.envKey(zone);
     for (const p of parts) { const im = new THREE.InstancedMesh(p.geo, material(p.mat, { env: this.envs.get(k), envKey: k, outdoor: zone.startsWith('ext') && !zone.includes('near'), screens: s => this.signs.screen(s) }), n); for (let i = 0; i < n; i++) { const r = rows.slice(i * 7, i * 7 + 7); M.compose(new THREE.Vector3(r[0], r[1], r[2]), q.setFromAxisAngle(Y, r[3]), new THREE.Vector3(r[4], r[5], r[6])); im.setMatrixAt(i, M); if (colors && p.mat.startsWith('case')) im.setColorAt(i, colors[i]); } im.computeBoundingSphere(); im.computeBoundingBox(); this.reg(im, zone, p.mat); if (['downlight', 'spot', 'fence'].includes(name) || name.startsWith('lt_') || p.mat.startsWith('vc')) im.castShadow = false; if (p.mat.startsWith('vc') || ['tray', 'stanchion', 'kiosk'].includes(name)) im.layers.set(1); out.push(im); } return out;
   }
   /** Break large outdoor sets into tiles so the frustum can reject them. */
-  private split(zone: string, name: string, rows: number[]) { const t = new Map<string, number[]>(), S = 320; for (let i = 0; i < rows.length; i += 7) { const k = Math.floor(rows[i] / S) + ',' + Math.floor(rows[i + 2] / S); let l = t.get(k); if (!l) t.set(k, l = []); l.push(...rows.slice(i, i + 7)); } const out: THREE.InstancedMesh[] = []; for (const l of t.values()) for (let i = 0; i < l.length; i += 7 * 60) out.push(...this.instances(zone, name, l.slice(i, i + 7 * 60))); return out; }
+  private split(zone: string, name: string, rows: number[]) { const t = new Map<string, number[]>(), S = zone === 'ext:trees' ? 900 : zone === 'ext:air' ? 1100 : 420; for (let i = 0; i < rows.length; i += 7) { const k = Math.floor(rows[i] / S) + ',' + Math.floor(rows[i + 2] / S); let l = t.get(k); if (!l) t.set(k, l = []); l.push(...rows.slice(i, i + 7)); } const out: THREE.InstancedMesh[] = []; for (const l of t.values()) out.push(...this.instances(zone, name, l, undefined, true)); return out; }
   private async loadVolume() { this.vol = await new Volume(this.data.vol).load('world/probes.bin'); for (const k of ['uVolA', 'uVolB', 'uVolN', 'uVolMin', 'uVolSize'] as const) G[k].value = this.vol.U[k].value as any; }
   /** Blend both baked light sets into the volume for the current hour. */
   mixVolume() { this.vol.mix(G.uDay.value, G.uLamp.value); }

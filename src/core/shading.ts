@@ -7,7 +7,7 @@ const black = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); black
 
 /** Uniforms shared by reference between all programs. */
 export const G = {
-  uTime: { value: 0 },
+  uTime: { value: 0 }, uLampE: { value: 1 },
   uDay: { value: new THREE.Color(1, 1, 1) },           // multiplier of the baked daylight set
   uLamp: { value: new THREE.Color(1, 1, 1) },          // multiplier of the baked lamp set
   uSkyUp: { value: new THREE.Color(0.6, 0.8, 1) },     // open air ambient from above / horizon / ground
@@ -28,6 +28,7 @@ export interface ShadeOpts {
   nr?: boolean;                                        // normal map packs roughness in blue
   vary?: number;                                       // large scale albedo variation for tiling ground
   glass?: boolean;
+  surf?: boolean;                                      // colour, roughness, metalness, tint and glow per vertex
   env?: ZoneEnv;                                       // reflection probe
   outdoor?: boolean;                                   // skip the volume: open air ambient only
   volBias?: number;
@@ -174,6 +175,11 @@ export function enhance<T extends THREE.Material>(mat: T, o: ShadeOpts = {}): T 
     f = f.replace('#include <common>', `#include <common>\n${def}${o.extraFragPars || ''}`);
     if (std) {
       f = f.replace('#include <lights_pars_begin>', `#include <lights_pars_begin>\n`).replace('#include <envmap_physical_pars_fragment>', `#include <envmap_physical_pars_fragment>\n${FRAG_PARS}`).replace('#include <lights_fragment_maps>', LIGHT_MAPS);
+      if (o.surf) {
+        v = v.replace('#include <common>', '#include <common>\nattribute vec4 aSurf; varying vec4 vSurf; uniform vec3 uTintA, uTintB;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurf = aSurf; { vec3 t_ = aSurf.z > .75 ? uTintA : aSurf.z > .25 ? uTintB : vec3(1.);\n#ifdef USE_INSTANCING_COLOR\n if (aSurf.z > .75) t_ = instanceColor.xyz;\n#endif\n vColor = color * t_; }');
+        f = f.replace('#include <common>', '#include <common>\nvarying vec4 vSurf; uniform float uLampE;').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vSurf.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vSurf.y;').replace('#include <fog_fragment>', 'if (vSurf.w > .01) gl_FragColor.rgb = vColor * vSurf.w * 8. * uLampE;\n#include <fog_fragment>');
+        sh.uniforms.uTintA ??= { value: new THREE.Color(1, 1, 1) }; sh.uniforms.uTintB ??= { value: new THREE.Color(1, 1, 1) };
+      }
       if (o.nr) {
         f = f.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness;\n#ifdef USE_NORMALMAP\nvec3 nrTex = texture2D(normalMap, vNormalMapUv).xyz; roughnessFactor = clamp(roughnessFactor * nrTex.b * 2., .04, 1.);\n#endif');
         f = f.replace('#include <normal_fragment_maps>', '#ifdef USE_NORMALMAP\nvec3 mapN; mapN.xy = (nrTex.xy * 2. - 1.) * normalScale; mapN.z = sqrt(max(.05, 1. - dot(mapN.xy, mapN.xy))); normal = normalize(tbn * mapN);\n#endif');
@@ -186,7 +192,7 @@ export function enhance<T extends THREE.Material>(mat: T, o: ShadeOpts = {}): T 
     f = f.replace('#include <fog_fragment>', `${o.extraEnd || ''}\n${o.glass ? 'if (uReflPass > .5) gl_FragColor.a *= .5;' : FOG}`);
     sh.vertexShader = v; sh.fragmentShader = f;
   };
-  m.customProgramCacheKey = () => `air:${std ? 1 : 0}${o.lm ? 'L' : ''}${o.floor ? 'F' : ''}${o.nr ? 'N' : ''}${o.glass ? 'G' : ''}${o.outdoor ? 'O' : ''}${o.cabin ? 'C' : ''}${o.cabinMix ? 'X' : ''}v${o.vary || 0}b${o.volBias ?? .45}:${o.key || ''}`;
+  m.customProgramCacheKey = () => `air:${std ? 1 : 0}${o.lm ? 'L' : ''}${o.floor ? 'F' : ''}${o.nr ? 'N' : ''}${o.glass ? 'G' : ''}${o.surf ? 'S' : ''}${o.outdoor ? 'O' : ''}${o.cabin ? 'C' : ''}${o.cabinMix ? 'X' : ''}v${o.vary || 0}b${o.volBias ?? .45}:${o.key || ''}`;
   if (o.glass) { m.transparent = true; m.blending = THREE.CustomBlending; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; m.blendSrcAlpha = THREE.OneFactor; m.blendDstAlpha = THREE.OneMinusSrcAlphaFactor; m.depthWrite = false; }
   return mat;
 }
