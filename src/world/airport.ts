@@ -1,7 +1,8 @@
 // Loads the built airport: static architecture, instanced props, lightmaps, irradiance volume, probes and collision.
 import { Lods } from './lod';
 import * as THREE from 'three';
-import { json, loadAmb, tex, Amb } from '../core/assets';
+import { json, loadAmb, Amb } from '../core/assets';
+import { lightmap } from '../core/lightmap';
 import { G, makeEnv, ZoneEnv } from '../core/shading';
 import { bindEnv, material, setTextureInfo } from '../core/materials';
 import { Volume } from '../core/volume';
@@ -20,9 +21,9 @@ const PROBES: Record<string, [number[], number[], number[]]> = {   // position, 
 };
 export class Airport {
   lods = new Lods(); data!: WorldData; group = new THREE.Group(); envs = new Map<string, ZoneEnv>(); col = new Collide(); zones = new Map<string, THREE.Object3D[]>(); protos = new Map<string, Amb[]>(); signs!: Signs; private vol!: Volume;
-  async load(fine = true) {
+  async load(r: THREE.WebGLRenderer, fine = true) {
     const [w, st, pr, mean, ph] = await Promise.all([json<WorldData>('world/world.json'), loadAmb('world/static.amb'), loadAmb('world/props.amb'), json('tex/mean.json'), json('ph/ph.json')]); this.data = w; setTextureInfo(mean, ph); for (const z of [...Object.keys(PROBES), 'ext']) this.envs.set(z, makeEnv()); this.signs = new Signs(this);
-    const lms = Array.from({ length: w.atlas.pages }, (_, i) => { const f = (n: string) => { const t = tex(`world/lm${i}_${n}${fine ? '' : '_s'}.webp`, { full: true }); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.anisotropy = 1; return t; }; return { day: f('day'), lamp: f('lamp') }; });
+    const lms = Array.from({ length: w.atlas.pages }, (_, i) => { const f = (n: string) => lightmap(r, `lm${i}_${n}${fine ? '' : '_s'}`); return { day: f('day'), lamp: f('lamp') }; });
     for (const m of st.meshes) { const [zone, mat, page] = m.name.split('|'); const ext = zone.startsWith('ext'); const o = new THREE.Mesh(m.geo, material(mat, { env: this.envs.get(this.envKey(zone)), envKey: this.envKey(zone), page: +page, lm: +page >= 0 ? lms[+page] : undefined, outdoor: ext && !zone.includes('near'), vcolor: false })); this.reg(o, zone, mat); }
     for (const m of pr.meshes) { const [p] = m.name.split('|'); const l = this.protos.get(p); if (l) l.push(m); else this.protos.set(p, [m]); } for (const [k, l] of this.protos) this.protos.set(k, fuse(l.map(q => ({ ...q, mat: q.mat ?? q.name.split('|')[1], geo: q.geo })), () => 0, false) as any);
     for (const [zone, name, rows] of w.inst) this.instances(zone, name, rows);

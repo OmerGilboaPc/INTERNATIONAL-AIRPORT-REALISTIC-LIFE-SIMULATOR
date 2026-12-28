@@ -9,8 +9,11 @@ test('title screen starts the game with a tap', async () => {
 
 test('left thumb walks, right thumb looks around', async () => {
   await s.page.waitForFunction(() => game.input.enabled && !game.player.scripted && game.dark < .05, null, { timeout: 60000 }); const a = await ev(() => ({ p: game.player.world.toArray(), y: game.player.camYaw }));
-  await touch('touchStart', [[120, 280]]); await touch('touchMove', [[120, 230]]); await sleep(6000); const w = await ev(() => game.player.world.toArray()); await touch('touchEnd', []); assert.ok(Math.hypot(w[0] - a.p[0], w[2] - a.p[2]) > .6, `moved ${w} from ${a.p}`);
-  await touch('touchStart', [[600, 200]]); for (let i = 1; i <= 8; i++) { await touch('touchMove', [[600 + i * 14, 200]]); await sleep(60); } await touch('touchEnd', []); await sleep(1500); const y = await ev(() => game.player.camYaw); assert.ok(Math.abs(y - a.y) > .15, `turned ${y - a.y}`);
+  // Wait for the movement, not for a fixed time: without a graphics card a frame can take seconds.
+  await touch('touchStart', [[120, 280]]); await touch('touchMove', [[120, 230]]); await s.page.waitForFunction(z => game.player.world.z < z - 1, a.p[2], { timeout: 180000, polling: 250 }).catch(() => { }); const w = await ev(() => game.player.world.toArray()); await touch('touchEnd', []);
+  assert.ok(a.p[2] - w[2] > 1 && Math.abs(w[0] - a.p[0]) < .5, `walked straight ahead: ${w} from ${a.p}`);
+  const stop = await ev(async () => { const P = game.player, d = []; for (let n = 0, z = P.world.z; n < 12; n++) { await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))); d.push(Math.abs(P.world.z - z)); z = P.world.z; } return d; }); assert.ok(stop.at(-1) < .005, `stops after letting go: ${stop.map(v => v.toFixed(3))}`);
+  await touch('touchStart', [[600, 200]]); for (let i = 1; i <= 8; i++) { await touch('touchMove', [[600 + i * 14, 200]]); await sleep(60); } await touch('touchEnd', []); await s.page.waitForFunction(y => Math.abs(game.player.camYaw - y) > .15, a.y, { timeout: 60000, polling: 250 }).catch(() => { }); const y = await ev(() => game.player.camYaw); assert.ok(Math.abs(y - a.y) > .15, `turned ${y - a.y}`);
 });
 
 test('controls are on screen, large enough and do not overlap', async () => {

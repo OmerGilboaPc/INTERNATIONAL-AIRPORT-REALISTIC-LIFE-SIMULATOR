@@ -110,13 +110,17 @@ def bake(a):
 
 SUN = .55     # share of sun bounce in the daylight set
 def encode(a):
-    """Combine bakes: sqrt encoded 8 bit WebP lightmaps and a quantised L1 irradiance volume."""
+    """Combine bakes: lightmaps as brightness (fourth root, full size) plus tint (half size), and a quantised L1 irradiance volume."""
     from PIL import Image
-    R = 4.0; pg = 0; rep = {}
+    R = 4.0; pg = 0; rep = {}; rng = np.random.default_rng(1)
+    def save(v, path, q): v = v * 255 + rng.uniform(-.5, .5, v.shape); Image.fromarray(np.clip(np.round(v), 0, 255).astype(np.uint8), 'L').save(path, quality=q, method=6)
+    half = lambda v: v.reshape(v.shape[0] // 2, 2, v.shape[1] // 2, 2, 3).mean((1, 3))
+    def level(v, name):      # tint: shares of red and blue side by side, .05 to .80 mapped to 0..1 (see src/core/lightmap.ts)
+        save((np.clip(v.mean(2), 0, R) / R) ** .25, f'{OUT}/{name}.webp', 94); c = half(v); t = c.sum(2, keepdims=True); c = np.where(t > 1e-4, c / np.maximum(t, 1e-4), 1 / 3); save((np.concatenate([c[..., 0], c[..., 2]], 1) - .05) / .75, f'{OUT}/{name}_c.webp', 94)
     while os.path.exists(f'{TMP}/lm{pg}_lamp.npy'):
         L = lambda w: np.load(f'{TMP}/lm{pg}_{w}.npy').astype(np.float32)
         for nm, v in (('day', L('sky') + SUN * L('sun') * 3), ('lamp', L('lamp'))):
-            v = np.nan_to_num(v); e = np.sqrt(np.clip(v[::-1], 0, R) / R) * 255; e += np.random.default_rng(1).uniform(-.5, .5, e.shape); im = Image.fromarray(np.clip(np.round(e), 0, 255).astype(np.uint8)); im.save(f'{OUT}/lm{pg}_{nm}.webp', quality=90, method=6); im.resize((max(1, im.width // 2), max(1, im.height // 2)), Image.BOX).save(f'{OUT}/lm{pg}_{nm}_s.webp', quality=88, method=6); rep[f'{pg}{nm}'] = [round(float(np.percentile(v, q)), 3) for q in (50, 90, 99)]
+            v = np.maximum(np.nan_to_num(v), 0)[::-1]; level(v, f'lm{pg}_{nm}'); level(half(v), f'lm{pg}_{nm}_s'); rep[f'{pg}{nm}'] = [round(float(np.percentile(v, q)), 3) for q in (50, 90, 99)]
         pg += 1
     encode_volume(VOL['n'], lambda w: np.load(f'{TMP}/pr_{w}.npy'), OUT + '/probes.bin'); print('encoded', pg, 'pages', rep)
 

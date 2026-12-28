@@ -96,7 +96,7 @@ const LIGHT_MAPS = /* glsl */`
   vec3 wN = inverseTransformDirection(geometryNormal, viewMatrix);
   vec3 localE;
   #ifdef LM
-    vec3 ld = texture2D(uLmDay, vLm).rgb, ll = texture2D(uLmLamp, vLm).rgb; localE = ld * ld * 4. * uDay + ll * ll * 4. * uLamp;
+    vec3 ld = texture2D(uLmDay, vLm).rgb, ll = texture2D(uLmLamp, vLm).rgb; ld *= ld; ll *= ll; localE = ld * ld * 4. * uDay + ll * ll * 4. * uLamp;
     // micro relief: modulate by how the volume's dominant direction meets the bumped normal
     #ifdef USE_NORMALMAP
       { vec3 gN = inverseTransformDirection(normalize(vNormal) * faceDirection, viewMatrix); localE *= clamp(1. + (dot(wN, vec3(.25,.9,.3)) - dot(gN, vec3(.25,.9,.3))) * .55, .4, 1.6); }
@@ -105,6 +105,11 @@ const LIGHT_MAPS = /* glsl */`
     localE = volume(wN);
   #endif
   irradiance += localE * PI;
+#endif
+#ifdef OUTDOOR
+  { // Foliage: real leaves reflect about two thirds as much red as green, and lose their colour under street lamps.
+    vec3 dc = material.diffuseColor; float gr = smoothstep(.04, .5, (dc.g - max(dc.r, dc.b)) / max(dc.g, 1e-3) + .12); dc = mix(dc, dc.g * vec3(.70, .96, .33), gr * .62);
+    material.diffuseColor = mix(dc, vec3(.92, 1., .78) * lum3(dc) * .62, gr * .72 * (1. - smoothstep(.02, .22, uDay.g))); }
 #endif
 #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
   {

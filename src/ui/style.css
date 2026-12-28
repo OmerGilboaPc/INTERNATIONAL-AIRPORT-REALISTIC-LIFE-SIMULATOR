@@ -38,3 +38,7 @@ input[type=range]{appearance:none;-webkit-appearance:none;width:170px;height:28p
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition-duration:.01s!important}}
 
 .hud::before{content:'';position:absolute;left:0;top:0;width:min(520px,70vw);height:200px;background:radial-gradient(ellipse at 0 0,rgba(6,10,16,.62),rgba(6,10,16,.28) 48%,transparent 72%)}
+
+.go{display:flex;flex-wrap:wrap;gap:10px}.ghost{padding:13px 22px;font-size:16px;background:rgba(20,26,35,.72);border:1px solid rgba(255,255,255,.22);border-radius:12px;font-weight:640;color:var(--fg)}.lost{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:#0b0f15;text-align:center;padding:24px;pointer-events:auto}.lost p{color:var(--dim,#aeb7c4);margin:8px 0 22px}
+@media (max-height:480px){.title{padding-top:calc(12px + var(--st));padding-bottom:calc(12px + var(--sb))}.tcard{gap:8px}.title h1{font-size:28px;margin:0}.title .lead{font-size:14px;margin:0}.modes button{padding:8px 14px}.modes small{font-size:12px}.looks button,.title .seg button{padding:7px 12px}.field{gap:4px}.title .dim{display:none}.go{position:sticky;bottom:0;margin-top:2px}.go button{padding:11px 20px}}
+@media (max-height:360px){.field label{display:none}}
