@@ -244,8 +244,9 @@ def landside(W):
         W.balustrade(-D, 6.0, 66.2, D, 66.2, 1.0); 
         for s in (-1, 1): W.balustrade(s * 60.4, 6.0, 44.2, s * D, 44.2, 1.1)
         for s in (-1, 1): W.collide(s * D - .1, 5.9, 44, s * D + .1, 8, 66)      # keep the player on the deck
+        for x in np.arange(-97.5, 98, 15):       # between the crossings
+            for z in (55, 64.5): W.cyl('concrete', x, 0, z, .48, 5.0, 28); W.collide(x - .45, 0, z - .45, x + .45, 4.6, z + .45); (W.cyl('paint_yellow', x, 0, z, .505, .95, 28, bevel=.012), W.cyl('metal_black', x, .4, z, .509, .58, 28)) if z > 60 else None
         for x in np.arange(-105, 106, 15):
-            for z in (55, 64.5): W.cyl('concrete', x, 0, z, .48, 5.0, 28); W.collide(x - .45, 0, z - .45, x + .45, 4.6, z + .45); W.rbox('paint_yellow', x - .5, 0, z - .5, x + .5, .6, z + .5, .1) if z > 60 else None
             W.quad('emit_white', (x + 6, 4.998, 48), (3, 0, 0), (0, 0, .25)); W.area(x + 7.5, 4.95, 48.1, 3, .3, 130, (1, .9, .78)); W.quad('emit_white', (x + 6, 4.998, 60), (3, 0, 0), (0, 0, .25)); W.area(x + 7.5, 4.95, 60.1, 3, .3, 130, (1, .9, .78))
         # arrivals forecourt below
         flat(W, 'paving', -112, 44, 112, 56.5, 0.0, 2.0, 6); W.walkable(-60, 44, 60, 56.5, 0.0); W.rbox('kerb', -112, -.1, 56.4, 112, .015, 56.65, .01); flat(W, 'asphalt', -112, 56.5, 112, 84, -.0, 1.2, 6); 

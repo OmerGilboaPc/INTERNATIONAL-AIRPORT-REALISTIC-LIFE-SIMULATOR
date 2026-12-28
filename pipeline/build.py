@@ -50,7 +50,7 @@ def split_slivers(d, longest=24.0, thin=.5):
     """Halve the long edges of very thin triangles. Long slivers lose their depth precision and show through walls."""
     p, n, u, tri = d['p'], d['n'], d['u'], d['i'].reshape(-1, 3); ext = {k: d[k] for k in ('c', 'uv1') if d.get(k) is not None}; done = []
     while len(tri):
-        q = p[tri]; e = np.linalg.norm(q - np.roll(q, -1, 1), axis=2); k = e.argmax(1); L = e.max(1); alt = np.linalg.norm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]), axis=1) / np.maximum(L, 1e-9); m = (L > longest) & (alt < thin); done.append(tri[~m]); tri = tri[m]; k = k[m]
+        q = p[tri]; e = np.linalg.norm(q - np.roll(q, -1, 1), axis=2); k = e.argmax(1); L = e.max(1); alt = np.linalg.norm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]), axis=1) / np.maximum(L, 1e-9); m = (L > np.where(alt < .04, 9, longest)) & (alt < thin); done.append(tri[~m]); tri = tri[m]; k = k[m]
         if not len(tri): break
         r = np.arange(len(tri)); a, b, c = tri[r, k], tri[r, (k + 1) % 3], tri[r, (k + 2) % 3]; v = len(p) + r; mid = lambda x: np.concatenate([x, (x[a] + x[b]) / 2]); p, n, u = mid(p), mid(n), mid(u); ext = {q_: mid(x) for q_, x in ext.items()}; tri = np.concatenate([np.stack([a, v, c], 1), np.stack([v, b, c], 1)])
     return {**d, 'p': p, 'n': n, 'u': u, **ext, 'i': np.concatenate(done).reshape(-1)}

@@ -159,7 +159,7 @@ class Geo:
         c = V((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); h = V(x1 - x0, y1 - y0, z1 - z0) / 2; r = min(r, h.min() * .98)
         ax = int(h.argmax())
         if h[ax] * 2 > 24 and h[ax] * 2 / r > 900:       # hairline bevels on very long parts turn into slivers that lose depth precision
-            n = int(math.ceil(h[ax] * 2 / 20)); lo = [x0, y0, z0]; hi = [x1, y1, z1]; e = 'xyz'[ax]
+            n = int(math.ceil(h[ax] * 2 / 5)); lo = [x0, y0, z0]; hi = [x1, y1, z1]; e = 'xyz'[ax]
             for k in range(n):
                 a = list(lo); b = list(hi); a[ax] = lo[ax] + 2 * h[ax] * k / n; b[ax] = lo[ax] + 2 * h[ax] * (k + 1) / n; self.box(mat, *a, *b, faces=''.join(f for f in 'xXyYzZ' if f.lower() != e or (k == 0 and f == e) or (k == n - 1 and f == e.upper())))
             if col: self.collide(x0, y0, z0, x1, y1, z1)
@@ -246,7 +246,8 @@ class Geo:
         """Cylinder between two points."""
         a, b = np.asarray(a, float), np.asarray(b, float); d = b - a; L = np.linalg.norm(d); d = d / L
         x = norm(np.cross(d, (0, 1, 0) if abs(d[1]) < .95 else (1, 0, 0))); z = np.cross(x, d); m = np.eye(4); m[:3, 0] = x; m[:3, 1] = d; m[:3, 2] = z; m[:3, 3] = a
-        with self.at(m=m): self.lathe(mat, ([(0, 0)] if caps else []) + [(r, 0), (r, L)] + ([(0, L)] if caps else []), seg)
+        n = int(math.ceil(L / 2)) if L > 10 else 1      # an edge-on facet can take its depth from either end, so long rails are built from short pieces
+        with self.at(m=m): self.lathe(mat, ([(0, 0)] if caps else []) + [(r, L * k / n) for k in range(n + 1)] + ([(0, L)] if caps else []), seg)
     def tube(self, mat, path, r, seg=8, closed=False, caps=True):
         """Round tube along a polyline (rotation minimising frames)."""
         P = np.asarray(path, float); n = len(P); T = norm(np.gradient(P, axis=0) if not closed else np.roll(P, -1, 0) - np.roll(P, 1, 0))
