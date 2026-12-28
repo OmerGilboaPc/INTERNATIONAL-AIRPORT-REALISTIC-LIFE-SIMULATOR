@@ -1,0 +1,35 @@
+// Vehicles the player can drive, and rides on the shuttle bus or in a taxi.
+import * as THREE from 'three';
+import type { Game } from '../game';
+import { Veh } from '../world/vehicles';
+
+const T = new THREE.Vector3(); const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
+export interface Drivable { v: Veh; name: string; staff: boolean; home: [number, number, number]; tr: Veh[]; vmax: number; }
+export class Driving {
+  list: Drivable[] = []; cur: Drivable | null = null; ride: any = null; rideName = ''; rideT = 0; speed = 0; private trail: number[][] = [];
+  constructor(private g: Game) {
+    const add = (k: string, col: string, name: string, staff: boolean, x: number, z: number, yaw: number, vmax: number, extra = '', n = 0) => { const v = new Veh(k, col).at(x, z, yaw); v.extra = extra; const tr = Array.from({ length: n }, () => new Veh('dolly', '#2f5d9b')); g.fleet.list.push(v, ...tr); const d = { v, name, staff, home: [x, z, yaw] as [number, number, number], tr, vmax }; this.list.push(d); this.follow(d, true); };
+    add('suv', '#e9b21c', 'follow-me car', true, -39.5, -51.4, Math.PI / 2, 19, 'followsign'); add('tug', '#e8e9ea', 'baggage tractor', true, 31, -46.6, -Math.PI / 2, 8.5, '', 2); add('fire', '#c8231c', 'fire engine', true, -124, -62, Math.PI, 24, 'lightbar'); add('apronbus', '#eef0f1', 'apron bus', true, 122, -62, Math.PI, 12); add('sedan', '#7a1f22', 'rental car', false, 55, 57.2, -Math.PI / 2, 30);
+  }
+  /** Closest vehicle the player could take. */
+  near(p: THREE.Vector3): Drivable | null { let b: Drivable | null = null, bd = 1e9; for (const d of this.list) { const m = this.g.fleet.meta[d.v.type]; const dx = p.x - d.v.x, dz = p.z - d.v.z, c = Math.cos(d.v.yaw), s = Math.sin(d.v.yaw); const lx = Math.max(0, Math.abs(dx * c - dz * s) - m.W), lz = Math.max(0, Math.abs(dx * s + dz * c) - m.L / 2); const e = Math.hypot(lx, lz); if (Math.abs(p.y - d.v.y) < 1.5 && e < 1.6 && e < bd) { bd = e; b = d; } } return b; }
+  /** A bus or taxi waiting at the kerb. */
+  kerb(p: THREE.Vector3) { for (const l of this.g.traffic.lanes) for (const c of l.cars) { if (c.state !== 2 || Math.abs(c.v.y - p.y) > 1.6) continue; const bus = c.v.type === 'bus' || c.v.type === 'coach', taxi = c.v.extra === 'taxisign'; if (!bus && !taxi) continue; if (Math.abs(p.x - c.v.x) < c.L / 2 + .6 && Math.abs(p.z - c.v.z) < 3.4) return { c, l, name: bus ? 'shuttle bus' : 'taxi' }; } return null; }
+  private follow(d: Drivable, snap = false) { let px = d.v.x, pz = d.v.z, py = d.v.yaw, off = this.g.fleet.meta[d.v.type].L / 2 + .3; for (const u of d.tr) { const L = this.g.fleet.meta[u.type].L / 2 + .45; const hx = px - Math.sin(py) * off, hz = pz - Math.cos(py) * off; if (snap) u.yaw = py; else { const y = Math.atan2(hx - u.x, hz - u.z); u.yaw = y; } u.x = hx - Math.sin(u.yaw) * L; u.z = hz - Math.cos(u.yaw) * L; u.y = d.v.y; u.v = d.v.v; px = u.x; pz = u.z; py = u.yaw; off = L; } void this.trail; }
+  enter(d: Drivable) { const P = this.g.player; this.cur = d; this.speed = 0; P.vel.set(0, 0, 0); P.want = Math.max(6.5, this.g.fleet.meta[d.v.type].L * 1.15); P.camYaw = d.v.yaw + Math.PI; P.camPitch = -.2; P.drive = dt => this.steer(dt); P.hidden = true; }
+  board(k: { c: any; l: any; name: string }) { const P = this.g.player; this.ride = k; this.rideName = k.name; this.rideT = 0; k.c.dwell = Math.min(k.c.dwell, 3.5); P.want = k.c.L > 8 ? 13 : 7; P.camPitch = -.16; P.camYaw = k.c.v.yaw + Math.PI + .5; P.hidden = true; P.drive = dt => this.riding(dt); }
+  leave() {
+    const g = this.g, P = g.player; const v = this.cur ? this.cur.v : this.ride?.c.v; if (!v) return; const m = g.fleet.meta[v.type]; v.v = 0; const c = Math.cos(v.yaw), s = Math.sin(v.yaw); let best: number[] | null = null; for (const q of [1, -1]) for (const f of [.2, -.2, 0]) { T.set(v.x + c * (m.W + .75) * q + s * m.L * f, v.y, v.z - s * (m.W + .75) * q + c * m.L * f); const x = T.x, z = T.z; g.e.air.col.resolve(T, .27, 1.7); if (Math.hypot(T.x - x, T.z - z) < .05) { best = [T.x, T.y, T.z]; if (!this.ride || q === (v.z < 60 && v.y > 3 ? (Math.sin(v.yaw) < 0 ? 1 : -1) : 1)) break; } } const b = best || [v.x, v.y + 2.6, v.z]; const y = P.camYaw; P.drive = null; P.hidden = false; this.cur = this.ride = null; P.place(b[0], g.e.air.col.ground(b[0], b[2], b[1] + .8), b[2], v.yaw); P.camYaw = y; P.want = 3.3;
+  }
+  private steer(dt: number) {
+    const d = this.cur!, v = d.v, I = this.g.input, P = this.g.player, col = this.g.e.air.col, m = this.g.fleet.meta[v.type]; const th = I.my, brake = I.keys.has('Space'); const max = th < 0 ? 4.5 : d.vmax; const want = brake ? 0 : th * max; const a = brake ? 9 : Math.abs(th) < .05 ? 1.8 : want * this.speed < 0 ? 7 : 3.4 * (1 - Math.min(.8, Math.abs(this.speed) / d.vmax * .8)); this.speed += clamp(want - this.speed, -a * dt, a * dt); const lim = .62 / (1 + Math.abs(this.speed) * .11); v.steer += clamp(-I.mx * lim - v.steer, -dt * 1.9, dt * 1.9);
+    const wb = m.L * .58; v.yaw += this.speed / wb * Math.tan(v.steer) * dt; v.x += Math.sin(v.yaw) * this.speed * dt; v.z += Math.cos(v.yaw) * this.speed * dt; v.v = this.speed; v.brake = brake || th * this.speed < -.1; v.x = clamp(v.x, -1340, 1340); v.z = clamp(v.z, -870, 235);
+    let hit = 0; const r = m.W * .92; for (const f of [.5, .17, -.17, -.5]) { const o = f * (m.L - r * 1.6); T.set(v.x + Math.sin(v.yaw) * o, v.y + .1, v.z + Math.cos(v.yaw) * o); const x = T.x, z = T.z; const near = this.g.traffic.boxes(); const on = near.map(b => b.on); near.forEach(b => { if (Math.hypot(b.x - v.x, b.z - v.z) < .5) b.on = false; }); col.resolve(T, r, 1.6, .35); near.forEach((b, i) => b.on = on[i]); const dx = T.x - x, dz = T.z - z; if (dx || dz) { v.x += dx; v.z += dz; hit += Math.hypot(dx, dz); const cr = dx * Math.cos(v.yaw) - dz * Math.sin(v.yaw); v.yaw += clamp(cr * f * .6, -.05, .05); } } if (hit > .02) { this.g.onBump?.(Math.abs(this.speed)); this.speed *= Math.max(0, 1 - hit * 3); }
+    v.y += (col.ground(v.x, v.z, v.y + .7) - v.y) * Math.min(1, dt * 10); this.follow(d); P.p.set(v.x, v.y, v.z); P.yaw = v.yaw; P.speed = Math.abs(this.speed); if (Math.abs(I.look.x) + Math.abs(I.look.y) > 0) this.trailT = 1.6; this.trailT -= dt; if (this.trailT <= 0 && Math.abs(this.speed) > 1) { const y = v.yaw + (this.speed < 0 ? 0 : Math.PI); P.camYaw += Math.atan2(Math.sin(y - P.camYaw), Math.cos(y - P.camYaw)) * Math.min(1, dt * 2); }
+  }
+  private trailT = 0;
+  private riding(dt: number) {
+    const k = this.ride, c = k.c, P = this.g.player; this.rideT += dt; P.p.set(c.v.x, c.v.y, c.v.z); P.speed = 0; P.yaw = c.v.yaw; if (c.s > k.l.t.len - 70 && !this.turning) { this.turning = true; this.g.fade(() => { c.s = 40; c.state = 0; c.lat = c.want = 0; c.vel = 10; c.stop = c.stop > 0 ? c.stop : 0; const at = 30; for (let i = 0; i < k.l.t.n; i++) if (k.l.t.X[i] <= at) { c.stop = i * k.l.t.ds; break; } c.dwell = 30; c.v.yaw = k.l.t.yaw(40 / k.l.t.ds); P.camYaw = c.v.yaw + Math.PI + .4; this.turning = false; this.g.play?.onRide(); }); } if (c.state === 2 && this.rideT > 12 && c.dwell > 20) this.g.play?.arrived();
+  }
+  private turning = false;
+}
