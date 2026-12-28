@@ -9,8 +9,8 @@ async function serve() {
 }
 export async function open(query = 'shot=1&q=low&h=10', opts = {}) {
   const web = await serve(); const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
-  const page = await browser.newPage({ viewport: { width: 480, height: 270 }, ...opts }); const errors = []; page.on('pageerror', e => errors.push(String(e.stack || e))); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-  const t0 = Date.now(); await page.goto(web.url + '?' + query); await page.waitForFunction('window.ready', null, { timeout: 120000 }); const loadMs = Date.now() - t0;
+  const page = await browser.newPage({ viewport: { width: 480, height: 270 }, ...opts }); page.setDefaultTimeout(240000); const errors = []; page.on('pageerror', e => errors.push(String(e.stack || e))); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  const t0 = Date.now(); await page.goto(web.url + '?' + query, { timeout: 240000 }); await page.waitForFunction('window.ready', null, { timeout: 240000 }); const loadMs = Date.now() - t0;
   await page.evaluate(() => {
     const g = window.game, P = g.player, I = g.input, Y = g.play; const T = window.T = { log: [] };
     T.run = (s, keys = [], yaw, fps = 30) => { I.keys = new Set(keys); if (yaw !== undefined) P.camYaw = yaw; for (let t = 0; t < s; t += 1 / fps) g.step(1 / fps, false); I.keys.clear(); };

@@ -51,6 +51,8 @@ export class Game {
   onBump(v: number) { if (v > 1) this.audio.play('bump', this.player.world); }
   after(s: number, f: () => void) { this.timers.push({ t: s, f }); }
   setTier(q: Tier | 'auto') { const t = q === 'auto' ? this.autoTier : q; if (t === this.e.q.tier) return; this.e.setQuality(PRESETS[t]); this.life.scale = this.crowdScale(t); this.e.setTime(this.now / 60 % 24, true); }
+  /** Automatic graphics: one preset down when the device cannot keep up. */
+  private easier() { const T: Tier[] = ['low', 'medium', 'high', 'ultra'], i = T.indexOf(this.e.q.tier); if (i < 1 || this.q.has('q') || this.play.ui.set.q !== 'auto') return; this.autoTier = T[i - 1]; this.setTier(T[i - 1]); }
   /** Slow camera moves behind the title screen. */
   private show(dt: number) { this.showT += dt; const S = 26, n = Math.floor(this.showT / S) % SHOTS.length, u = this.showT % S / S, [a, b] = SHOTS[n], k = u * u * (3 - 2 * u); const m = (i: number) => a[i] + (b[i] - a[i]) * k; this.view(m(0), m(1), m(2), m(3), m(4), 52); if (this.showN !== n) { this.showN = n; this.e.post.resetExposure(); } } private showT = 0; private showN = 0;
   begin(x = 0, y = 6, z = 50, yaw = Math.PI) { this.playing = true; this.input.enabled = true; this.player.place(x, y, z, yaw); }
@@ -63,7 +65,7 @@ export class Game {
   jump(m: number) { this.now = m; this.life.reset(m); this.e.air.signs.now = m; this.ops.update(.01, m, this.e.cam.position, this.e.q.lod, this.e.time); this.e.setTime(m / 60 % 24, true); }
   /** Boarding passengers walk down the aisle of a visible cabin and sit down; elsewhere they simply disappear through the door. */
   private seatPassenger(g: number, a: Agent) { const C = this.cabins, v = this.ride.visit; if (!C.ac || v?.g !== g || v.phase !== 'gate') return null; const o = C.claim(this.now); if (!o) return null; const T = this, e = C.group!.matrixWorld.elements, M = C.data; const W = (x: number, z: number): P3 => [x + e[12], e[13], z + e[14]]; const ax = C.kind === 'w' ? (o.x > 0 ? 1.02 : -1.02) : 0; return (function* () { a.speed = Math.min(a.speed, 1.05); yield* T.life.walk(a, [W(.55, -M.door[0]), W(ax, -M.door[0] - .6), W(ax, o.z + .1)]); if (C.ac && T.ride.visit === v) { yield .5; C.settle(o, a.actor, T.now); } })(); }
-  private last = 0; private loop = (t = 0) => { requestAnimationFrame(this.loop); const dt = Math.min(.1, (t - this.last) / 1000 || .016); this.last = t; if (this.gone) return; this.frameMs += (dt * 1000 - this.frameMs) * .06; if (this.attract) this.show(dt); this.step(dt); };
+  private last = 0; private loop = (t = 0) => { requestAnimationFrame(this.loop); const ms = t - this.last || 16, dt = Math.min(.1, ms / 1000); this.last = t; if (this.gone) return; this.frameMs += (ms - this.frameMs) * .06; if (this.e.pace(ms)) this.easier(); if (this.attract) this.show(dt); this.step(dt); };
   /** Highest point the camera may reach above the player. */
   private ceiling() { const p = this.player.world, z = this.e.air.zoneAt(p.x, p.y + 1, p.z); return p.y + ({ hall: 8.5, sec: 2.75, lounge: 2.7, duty: 3.1, arr: 3.2, bag: 3.2, staff: 2.4, bhs: 4.3, concW: 5, concC: 5, concE: 5 } as Record<string, number>)[z] || (z.startsWith('shop') ? p.y + 2.8 : 1e3); }
   /** Doors that do not open for everyone. */

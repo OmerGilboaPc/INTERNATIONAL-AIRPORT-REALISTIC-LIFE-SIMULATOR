@@ -38,3 +38,11 @@ test('day, dusk and night all render', async () => {
   const r = await s.page.evaluate(async () => { const g = game, o = {}; T.at([20, 0, -56]); for (const h of [6, 12, 19, 23]) { g.jump ? g.jump(Math.floor(g.now / 1440) * 1440 + 1440 + h * 60) : 0; T.run(.3); await T.render(2); o[h] = { day: g.e.sky.daylight, lamps: g.e.sky.night }; } return o; });
   assert.ok(r[12].day > .9, JSON.stringify(r)); assert.ok(r[23].day < .1, JSON.stringify(r)); assert.ok(r[23].lamps > .8, JSON.stringify(r)); assert.deepEqual(s.errors, []);
 });
+
+test('resolution follows the frame time, and automatic graphics step down', async () => {
+  const r = await s.page.evaluate(() => {
+    const g = game, e = g.e, o = {}, feed = (ms, sec) => { let low = 0; for (let t = 0; t < sec * 1000; t += ms) if (e.pace(ms)) low++; return low; }; e.setQuality(e.q); feed(16.7, 5); o.fast = e.dyn; e.pace(5000); feed(16.7, 3); o.gap = e.dyn; feed(33.3, 40); o.steady30 = e.dyn; feed(16.7, 60); o.back = e.dyn;
+    let t = 0; while (e.dyn > .56 && t < 60000) { e.pace(120); t += 120; } o.reactsIn = t / 1000; o.low = feed(120, 8); g.q.delete('q'); g.play.ui.set.q = 'auto'; g.setTier('medium'); g.easier(); o.tier = e.q.tier; g.easier(); o.last = e.q.tier; g.q.set('q', 'low'); e.setQuality(e.q); return o;
+  });
+  assert.equal(r.fast, 1); assert.equal(r.gap, 1, 'a single long gap changes nothing'); assert.ok(r.steady30 >= .79, `30 Hz display keeps ${r.steady30}`); assert.equal(r.back, 1); assert.ok(r.reactsIn < 5, `needs ${r.reactsIn} s`); assert.ok(r.low >= 1); assert.deepEqual([r.tier, r.last], ['low', 'low']);
+});

@@ -10,13 +10,26 @@ import { Post } from '../render/post';
 import { Airport } from '../world/airport';
 
 export class Engine {
-  r: THREE.WebGLRenderer; scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(58, 1, .08, 9000); sky: Sky; air = new Airport(); mirror: Mirror; post: Post; time = 0; frame = 0; dyn = 1; zone = 'hall'; private farAge = 99; private lastFocus = new THREE.Vector3(1e9, 0, 0); private skyAge = 0; private volAge = 0; private dirty = false; lamp = 1; private ft = 16; auto = true;
+  r: THREE.WebGLRenderer; scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(58, 1, .08, 9000); sky: Sky; air = new Airport(); mirror: Mirror; post: Post; time = 0; frame = 0; dyn = 1; zone = 'hall'; private farAge = 99; private lastFocus = new THREE.Vector3(1e9, 0, 0); private skyAge = 0; private volAge = 0; private dirty = false; lamp = 1; auto = true; private win = { sum: 0, n: 0, min: 1e9, max: 0 }; private gap = false; private wait = 0; private drops = 0; private slow = 0;
   constructor(public canvas: HTMLCanvasElement, public q: Quality) {
     patchChunks(); this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false }); this.r.toneMapping = THREE.NoToneMapping; this.r.outputColorSpace = THREE.LinearSRGBColorSpace; this.r.shadowMap.enabled = true; this.r.shadowMap.type = THREE.PCFShadowMap; this.r.shadowMap.autoUpdate = false; this.r.info.autoReset = false;
     setAniso(Math.min(q.aniso, this.r.capabilities.getMaxAnisotropy())); setTexScale(isTouch() ? .5 : q.tex); this.sky = new Sky(noiseTexture()); this.scene.add(this.sky.group, this.air.group); this.cam.layers.enable(1); this.mirror = new Mirror(q.mirror || .3); this.post = new Post(this.r, q); this.applyShadow(); this.resize(); addEventListener('resize', () => this.resize());
   }
   private applyShadow() { const s = this.sky.sun.shadow, f = this.sky.far.shadow; s.mapSize.setScalar(this.q.shadow); f.mapSize.setScalar(Math.min(4096, this.q.shadow * (this.q.tier === 'low' ? 1 : 1))); s.bias = -.00025; s.normalBias = .035; f.bias = -.0006; f.normalBias = .32; s.radius = 1.6; f.radius = 1.4; f.autoUpdate = false; s.map?.dispose(); (s as any).map = null; f.map?.dispose(); (f as any).map = null; this.farAge = 99; }
-  setQuality(q: Quality) { this.q = q; this.dyn = 1; this.applyShadow(); this.mirror.scale = q.mirror || .3; this.post = new Post(this.r, q); this.resize(true); this.scene.traverse(o => { const m = (o as THREE.Mesh).material as THREE.Material; if (m && !Array.isArray(m)) m.needsUpdate = true; }); }
+  setQuality(q: Quality) { this.q = q; this.dyn = 1; this.slow = this.drops = this.wait = 0; this.applyShadow(); this.mirror.scale = q.mirror || .3; this.post = new Post(this.r, q); this.resize(true); this.scene.traverse(o => { const m = (o as THREE.Mesh).material as THREE.Material; if (m && !Array.isArray(m)) m.needsUpdate = true; }); }
+  /**
+   * Follows the real frame time (ms) with the resolution, judged about once a second. Raising it again waits longer after every drop,
+   * so it does not swing. A steady 30 frames a second is taken as the display's own limit (iPhone low power mode) and only costs a little.
+   * Returns true when even the lowest resolution stays slow, so that a lower preset can take over.
+   */
+  pace(ms: number): boolean {
+    if (!this.auto) return false; const long = ms > 1500; if (long && !this.gap) { this.gap = true; return false; } this.gap = long;     // one long gap: another tab, or a loading hitch
+    const w = this.win; w.sum += ms; w.n++; w.min = Math.min(w.min, ms); w.max = Math.max(w.max, ms); if (w.sum < 1200 || w.n < 3) return false;
+    const f = w.sum / w.n, steady = Math.abs(f - 33.3) < 1.5 && w.max - w.min < 6, low = steady ? .8 : .55; this.win = { sum: 0, n: 0, min: 1e9, max: 0 }; this.wait--; let t = this.dyn;
+    if (f > 25 && t > low) t = Math.max(low, t * Math.min(.95, Math.max(.7, Math.sqrt(21 / f)))); else if (f < 17.6 && t < 1 && this.wait <= 0) t = Math.min(1, t * 1.07);
+    if (t < this.dyn) { this.drops++; this.wait = Math.min(60, 3 * 2 ** this.drops); } if (Math.abs(t - this.dyn) > .004) { this.dyn = t; this.resize(); }
+    this.slow = f > 38 && this.dyn < .56 ? this.slow + 1 : 0; if (this.slow < 3) return false; this.slow = 0; return true;
+  }
   resize(force = false) { const w = innerWidth, h = innerHeight; const d = Math.min(devicePixelRatio || 1, this.q.dpr * (isTouch() ? 1.4 : 1)) * this.q.scale * this.dyn; this.r.setPixelRatio(1); const W = Math.round(w * d), H = Math.round(h * d); this.r.setSize(W, H, false); this.canvas.style.width = '100%'; this.canvas.style.height = '100%'; if (force) { this.post.w = 0; } this.post.setSize(W, H); this.mirror.setSize(W, H); G.uRes.value.set(W, H); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
   /** Set the clock; `jump` rebuilds all light at once. */
   setTime(hour: number, jump = false) {
@@ -32,6 +45,5 @@ export class Engine {
     this.farAge += dt; const due = this.q.far && (this.lastFocus.distanceTo(focus) > 45 || this.farAge > 6); if (due) { this.lastFocus.copy(focus); this.farAge = 0; } this.sky.place(focus, this.q.nearR, 340, due); if (due) this.sky.far.shadow.needsUpdate = true;
     const out = this.zone === 'ext'; const y = p.y > 5.2 ? 6 : 0; const useM = this.q.mirror > 0 && !out && p.y - y < 9; if (useM) { this.r.shadowMap.needsUpdate = false; const hid = this.notInMirror.filter(o => o.visible); for (const [k, l] of this.air.zones) if (k.startsWith('ext:') && k !== 'ext:near') for (const o of l) if (o.visible) hid.push(o); for (const o of hid) o.visible = false; this.mirror.render(this.r, this.scene, c, y); for (const o of hid) o.visible = true; } else G.uReflOn.value = 0;
     this.r.shadowMap.needsUpdate = true; this.r.setRenderTarget(this.post.main); this.r.setClearColor(0, 1); this.r.clear(); this.r.render(this.scene, c); this.post.render(c, dt, this.time);
-    if (this.auto && dt < .25) { this.ft += (dt * 1000 - this.ft) * .04; if (this.frame % 90 === 0) { const t = this.ft > 26 ? Math.max(.55, this.dyn * .9) : this.ft < 17.6 && this.dyn < 1 ? Math.min(1, this.dyn * 1.06) : this.dyn; if (Math.abs(t - this.dyn) > .01) { this.dyn = t; this.resize(); } } }
   }
 }
