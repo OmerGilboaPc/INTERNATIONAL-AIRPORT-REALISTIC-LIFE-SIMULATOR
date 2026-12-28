@@ -35,7 +35,7 @@ const tcache = new Map<string, THREE.Texture>(); export let ANISO = 8; export co
 export function tex(url: string, o: { srgb?: boolean; flip?: boolean; repeat?: number; fill?: [number, number, number]; full?: boolean } = {}): THREE.Texture {
   const k = url + '|' + (o.repeat || 1) + (o.flip === false ? 'n' : ''); const c = tcache.get(k); if (c) return c;
   const t = new THREE.Texture(); tcache.set(k, t); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = o.srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = ANISO; if (o.repeat) t.repeat.setScalar(o.repeat); t.flipY = false;
-  track(fetch(BASE + url).then(r => { if (!r.ok) throw new Error(url); return r.blob(); }).then(async b => { let bm = await createImageBitmap(b, { imageOrientation: o.flip === false ? 'none' : 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); if (texScale < 1 && !o.full && bm.width > 256) { const s = await createImageBitmap(bm, { resizeWidth: bm.width * texScale, resizeHeight: bm.height * texScale, resizeQuality: 'medium' }); bm.close(); bm = s; } t.image = bm; t.needsUpdate = true; }).catch(e => console.warn('texture', url, e)), url.split('/').pop());
+  const small = texScale < 1 && !o.full; track(fetch(BASE + (small ? 'small/' : '') + url).then(r => { if (!r.ok) throw new Error(url); return r.blob(); }).then(async b => { const bm = await createImageBitmap(b, { imageOrientation: o.flip === false ? 'none' : 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); t.image = bm; t.needsUpdate = true; }).catch(e => console.warn('texture', url, e)), url.split('/').pop());
   return t;
 }
 export const texturesReady = () => new Promise<void>(r => { const f = () => { if (done >= total) r(); else setTimeout(f, 60); }; f(); });

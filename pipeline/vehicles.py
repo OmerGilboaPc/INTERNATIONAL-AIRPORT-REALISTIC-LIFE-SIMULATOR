@@ -164,13 +164,13 @@ def trucks(g):
             if q[3][1] < 2.94: g.poly('mark_yellow', [(a, b, zr + .006) for a, b in q], (0, 0, -1))
         g.rod('chrome', (s * 1.22, 1.1, zr - .07), (s * 1.22, 2.7, zr - .07), .018, 8); g.rbox('metal_black', s * .95 - .35, .52, z0 - .3, s * .95 + .35, .58, z0 + .05, .01)
         for z in (z1 - 1.5, 0, z0 + 1.5):       # dark wheel wells with a rubber lip
-            t = np.linspace(0, math.pi, 22); X = s * 1.486; g.poly('plastic_black', [(X, .60, z - .80)] + [(X, .64 + .78 * math.sin(a), z - .80 * math.cos(a)) for a in t] + [(X, .60, z + .80)], (s, 0, 0)); g.tube('rubber', [(X, .64 + .78 * math.sin(a), z - .80 * math.cos(a)) for a in t], [.035] * 22, 6)
+            t = np.linspace(0, math.pi, 22); X = s * 1.506; g.poly('plastic_black', [(X, .60, z - .80)] + [(X, .64 + .78 * math.sin(a), z - .80 * math.cos(a)) for a in t] + [(X, .60, z + .80)], (s, 0, 0)); g.tube('rubber', [(X, .64 + .78 * math.sin(a), z - .80 * math.cos(a)) for a in t], [.035] * 22, 6)
         for a, b in ((z0 + .1, z0 + .68), (z0 + 2.32, -.84), (.84, z1 - 2.8)): g.rbox('metal_black', s * 1.34 - .1, .48, a, s * 1.34 + .1, .84, b, .03)
         [g.rbox('steel_dark', s * 1.494 - .003, y, z + .06, s * 1.494 + .003, y + .012, z + 1.19, .001) for z in np.arange(z0 + .5, z1 - 4.2, 1.4) for y in np.arange(1.2, 2.45, .16)]
         g.rod('aluminium', (s * .22 - .75, 3.12, z0 + .4), (s * .22 - .75, 3.12, z1 - 3.3), .03, 8); g.rod('chrome', (s * 1.40, 3.08, z0 + .3), (s * 1.40, 3.08, z1 - 3.0), .02, 8)
     [g.rod('aluminium', (-.97, 3.12, z), (-.53, 3.12, z), .016, 6) for z in np.arange(z0 + .6, z1 - 3.4, .32)]; g.rbox('metal_black', .15, 3.0, z0 + .6, 1.1, 3.16, z0 + 2.6, .03)
     g.rbox('metal_white', -1.42, .52, z1 - .02, 1.42, .86, z1 + .26, .05); g.rbox('gloss_black', -.85, .98, z1 + .012, .85, 1.34, z1 + .034, .01); [g.rbox('car_head', s * .55 - .1, .62, z1 + .25, s * .55 + .1, .76, z1 + .275, .02) for s in (1, -1)]; [g.rbox('emit_blue', s * 1.1 - .12, 2.72, z0 - .03, s * 1.1 + .12, 2.86, z0 + .02, .02) for s in (1, -1)]
-    META['fire'] = dict(L=10.4, W=1.5, H=3.6, ax=[[z1 - 1.5, 1.35, 1], [0, 1.35, 0], [z0 + 1.5, 1.35, 0]], r=.62, w='wh_truck')
+    META['fire'] = dict(L=10.4, W=1.5, H=3.6, ax=[[z1 - 1.5, 1.41, 1], [0, 1.41, 0], [z0 + 1.5, 1.41, 0]], r=.62, w='wh_truck')
     # roof signs and light bars for cars
     g.zone = 'taxisign'; g.rbox('emit_amber', -.24, 0, -.07, .24, .13, .07, .03); g.rbox('metal_black', -.27, -.02, -.09, .27, .012, .09, .008)
     g.zone = 'lightbar'; g.rbox('emit_blue', -.55, .02, -.11, -.08, .12, .11, .03); g.rbox('emit_blue', .08, .02, -.11, .55, .12, .11, .03); g.rbox('metal_black', -.57, 0, -.12, .57, .03, .12, .01)
@@ -181,13 +181,22 @@ def bridge(g):
     for nm, w, h, out, inn in (('jba', 3.0, 2.70, 'cladding', 'panel_white'), ('jbb', 2.66, 2.48, 'metal_white', 'panel_white')):
         g.zone = nm; t = .08; L = 6.0
         for s in (-1, 1):
-            g.box(out, s * w / 2 - (t if s > 0 else 0), -.2, 0, s * w / 2 + (0 if s > 0 else t), h + .08, L, faces='X' if s > 0 else 'x'); g.quad(inn, (s * (w / 2 - t), 0, 0 if s < 0 else L), (0, 0, L if s < 0 else -L), (0, h - .1, 0)); g.rod('steel', (s * (w / 2 - t - .06), .95, .1), (s * (w / 2 - t - .06), .95, L - .1), .022, 8)
+            xo, xi = s * w / 2, s * (w / 2 - t); a, b = 1.02, 1.94       # window band between sill and head
+            out_ = lambda m, z0, z1, y0, y1: g.quad(m, (xo, y0, z1 if s > 0 else z0), (0, 0, (z0 - z1) * s), (0, y1 - y0, 0)); in_ = lambda m, z0, z1, y0, y1, x=xi: g.quad(m, (x, y0, z0 if s > 0 else z1), (0, 0, (z1 - z0) * s), (0, y1 - y0, 0))
+            for z0, z1, y0, y1 in ((0, L, -.2, a), (0, L, b, h + .08), (0, .5, a, b), (L - .5, L, a, b)): out_(out, z0, z1, y0, y1); in_(inn, z0, z1, max(0, y0), min(h - .1, y1))
+            g.quad('glass_cabin', (s * (w / 2 - .04), a, L - .5 if s > 0 else .5), (0, 0, (1 - L) * s), (0, b - a, 0)); g.box('metal_black', min(xo, xi), a - .02, .5, max(xo, xi), a, L - .5, faces='Y'); g.box('metal_black', min(xo, xi), b, .5, max(xo, xi), b + .02, L - .5, faces='y')
+            for z in np.arange(1.7, L - 1, 1.3): g.box('metal_black', min(xo, xi), a, z, max(xo, xi), b, z + .07, faces='xXzZ')
+            g.rod('steel', (s * (w / 2 - t - .06), .95, .1), (s * (w / 2 - t - .06), .95, L - .1), .022, 8)
             for z in np.arange(.4, L - .2, 1.3): g.rbox(out, s * (w / 2 + .02) - .03, -.2, z, s * (w / 2 + .02) + .03, h + .08, z + .10, .01)
-            g.quad('car_glass', (s * (w / 2 + .012), 1.05, .55 if s < 0 else L - .55), (0, 0, (L - 1.1) * -s), (0, .85, 0)); g.quad('gloss_black', (s * (w / 2 - t - .008), 1.12, .6 if s < 0 else L - .6), (0, 0, (L - 1.2) * -s), (0, .72, 0))
         g.box(out, -w / 2, h, 0, w / 2, h + .1, L, faces='Y'); g.box('cladding_dark', -w / 2, -.24, 0, w / 2, -.2, L, faces='y')
         for z in (0, L):
             for a, b, c, d in ((-w / 2 - .03, -.27, w / 2 + .03, 0), (-w / 2 - .03, h - .08, w / 2 + .03, h + .14), (-w / 2 - .03, 0, -w / 2 + t, h), (w / 2 - t, 0, w / 2 + .03, h)): g.box(out, a, b, z - .08 if z else 0, c, d, z if z else .08)
         g.quad('rubber_floor', (-w / 2 + t, .01, L), (w - 2 * t, 0, 0), (0, 0, -L)); g.quad('panel_white', (-w / 2 + t, h - .1, 0), (w - 2 * t, 0, 0), (0, 0, L)); [g.quad('emit_white', (-.10, h - .104, z), (.20, 0, 0), (0, 0, 1.1)) for z in np.arange(.6, L - .8, 1.9)]
+    # rotunda: slats of the curved curtain that closes the drum beside the tunnel, and the neck between drum and tunnel
+    g.zone = 'jbslat'; g.box('cladding', -.108, 0, 1.90, .108, 2.76, 1.955, faces='xXZ'); g.box('panel_white', -.108, 0, 1.895, .108, 2.76, 1.90, faces='z'); g.rod('steel', (.108, 0, 1.955), (.108, 2.76, 1.955), .014, 5)
+    g.zone = 'jbneck'
+    for s in (-1, 1): g.box('cladding', s * 1.47 - .03, -.2, 1.22, s * 1.47 + .03, 2.76, 2.44, faces='xXzZ'); g.quad('panel_white', (s * 1.435, 0, 1.22 if s < 0 else 2.44), (0, 0, 1.22 if s < 0 else -1.22), (0, 2.74, 0))
+    g.quad('rubber_floor', (-1.45, .006, 2.12), (2.9, 0, 0), (0, 0, -.92)); g.box('panel_white', -1.44, 2.48, 1.2, 1.44, 2.76, 2.5, faces='yzZ'); g.box('cladding', -1.5, 2.76, 1.2, 1.5, 2.86, 2.5, faces='yYzZxX'); g.box('cladding_dark', -1.5, -.24, 1.2, 1.5, -.004, 2.12, faces='yzZ')
     g.zone = 'jbcab'; r = 2.15; h = 2.62       # opening towards -x, tunnel arrives from the +x +z diagonal
     seg = lambda a0, a1, rr, mat, flip, y0=0, y1=h: g.grid(mat, np.array([[(rr * math.cos(t), y, rr * math.sin(t)) for y in (y0, y1)] for t in np.radians(np.linspace(a0, a1, 14))]), flip=flip)
     for a0, a1 in ((-138, 6), (84, 138)): seg(a0, a1, r, 'cladding', True); seg(a0, a1, r - .08, 'panel_white', False); seg(a0 + 8, a1 - 8, r + .008, 'car_glass', True, 1.05, 2.05) if a0 < 0 else None
@@ -195,6 +204,9 @@ def bridge(g):
     g.box('rubber_floor', -2.5, -.05, -1.35, -1.4, .006, 1.35, faces='yYxzZ'); g.box('cladding_dark', -2.3, -.3, -1.45, -1.4, -.05, 1.45); g.box('cladding', -2.2, h - .08, -1.5, -1.4, h + .12, 1.5)
     for i in range(6):
         x = -1.62 - i * .16; [g.box('rubber', x - .10, 0, s * 1.46 - .07, x, h, s * 1.46 + .07) for s in (-1, 1)]; g.box('rubber', x - .10, h - .10, -1.53, x, h + .06, 1.53); [g.box('metal_black', x - .16, .02, s * 1.43 - .03, x - .10, h - .06, s * 1.43 + .03) for s in (-1, 1)]; g.box('metal_black', x - .16, h - .08, -1.46, x - .10, h, 1.46)
+    for up in (1, -1):       # hood that leans on the fuselage above the door
+        g.poly('rubber', [(-2.45, h + .05 + up * .01, -1.5), (-2.45, h + .05 + up * .01, 1.5), (-3.42, h - .34 + up * .01, 1.5), (-3.42, h - .34 + up * .01, -1.5)], (-.37 * up, .93 * up, 0))
+        for s in (-1, 1): g.poly('rubber', [(-2.45, 1.35, s * 1.46 + up * .01), (-2.45, h + .05, s * 1.46 + up * .01), (-3.42, h - .34, s * 1.46 + up * .01), (-2.72, 1.45, s * 1.46 + up * .01)], (0, 0, up))
     g.rbox('metal_black', .1, 0, -1.95, 1.1, 1.05, -1.55, .03); g.quad('screen_app', (.95, 1.08, -1.62), (-.7, 0, 0), (0, .22, -.14)); g.rod('steel', (.6, 1.02, -1.5), (.6, 1.22, -1.46), .02, 6)
     g.zone = 'jbleg'; [g.rbox('steel_dark', s * 1.95 - .15, 0, -.15, s * 1.95 + .15, 1.0, .15, .02) for s in (-1, 1)]; g.rbox('steel_dark', -2.1, .93, -.18, 2.1, 1.0, .18, .01)
     g.zone = 'jbbogie'; g.rbox('steel_dark', -2.15, .52, -.25, 2.15, .88, .25, .03); g.rbox('paint_yellow', -.6, .85, -.32, .6, 1.25, .32, .04); g.rbox('emit_amber', -.06, 1.25, -.06, .06, 1.38, .06, .02)

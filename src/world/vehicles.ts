@@ -15,7 +15,7 @@ export class Veh {
 }
 interface Pool { ms: THREE.InstancedMesh[]; n: number; max: number; lo: THREE.Vector3; hi: THREE.Vector3; }
 const M = new THREE.Matrix4(), N = new THREE.Matrix4(), O = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), P = new THREE.Vector3(), S = new THREE.Vector3(1, 1, 1), ONE = new THREE.Vector3(1, 1, 1);
-const CAP: Record<string, number> = { wh_car: 90, wh_car_far: 1100, wh_truck: 260, sedan: 14, hatch: 14, suv: 14, van: 10, sedan_far: 110, hatch_far: 110, suv_far: 110, van_far: 60, dolly: 24, uld: 24, ulddolly: 12, jbleg: 6, jbbogie: 6, taxisign: 30 };
+const CAP: Record<string, number> = { wh_car: 90, wh_car_far: 1100, wh_truck: 260, sedan: 14, hatch: 14, suv: 14, van: 10, sedan_far: 110, hatch_far: 110, suv_far: 110, van_far: 60, dolly: 24, uld: 24, ulddolly: 12, jbleg: 6, jbbogie: 6, jbslat: 100, jbneck: 6, taxisign: 30 };
 export const CAR_COL = ['#e9eaeb', '#d3d6d8', '#1a1c1f', '#4a4f55', '#8b9096', '#23344d', '#7a1f22', '#e9eaeb', '#1a1c1f', '#3c4a3f', '#9c8f7a', '#1d4a7a'];
 
 export class Fleet {

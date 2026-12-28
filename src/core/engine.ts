@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { G, patchChunks } from './shading';
 import { setAniso, setTexScale } from './assets';
 import { setLamps } from './materials';
-import { Quality } from './quality';
+import { isTouch, Quality } from './quality';
 import { noiseTexture, Sky } from '../world/sky';
 import { Mirror } from '../render/mirror';
 import { Post } from '../render/post';
@@ -13,11 +13,11 @@ export class Engine {
   r: THREE.WebGLRenderer; scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(58, 1, .08, 9000); sky: Sky; air = new Airport(); mirror: Mirror; post: Post; time = 0; frame = 0; dyn = 1; zone = 'hall'; private farAge = 99; private lastFocus = new THREE.Vector3(1e9, 0, 0); private skyAge = 0; private volAge = 0; private dirty = false; lamp = 1; private ft = 16; auto = true;
   constructor(public canvas: HTMLCanvasElement, public q: Quality) {
     patchChunks(); this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false }); this.r.toneMapping = THREE.NoToneMapping; this.r.outputColorSpace = THREE.LinearSRGBColorSpace; this.r.shadowMap.enabled = true; this.r.shadowMap.type = THREE.PCFShadowMap; this.r.shadowMap.autoUpdate = false; this.r.info.autoReset = false;
-    setAniso(Math.min(q.aniso, this.r.capabilities.getMaxAnisotropy())); setTexScale(q.tex); this.sky = new Sky(noiseTexture()); this.scene.add(this.sky.group, this.air.group); this.cam.layers.enable(1); this.mirror = new Mirror(q.mirror || .3); this.post = new Post(this.r, q); this.applyShadow(); this.resize(); addEventListener('resize', () => this.resize());
+    setAniso(Math.min(q.aniso, this.r.capabilities.getMaxAnisotropy())); setTexScale(isTouch() ? .5 : q.tex); this.sky = new Sky(noiseTexture()); this.scene.add(this.sky.group, this.air.group); this.cam.layers.enable(1); this.mirror = new Mirror(q.mirror || .3); this.post = new Post(this.r, q); this.applyShadow(); this.resize(); addEventListener('resize', () => this.resize());
   }
   private applyShadow() { const s = this.sky.sun.shadow, f = this.sky.far.shadow; s.mapSize.setScalar(this.q.shadow); f.mapSize.setScalar(Math.min(4096, this.q.shadow * (this.q.tier === 'low' ? 1 : 1))); s.bias = -.00025; s.normalBias = .035; f.bias = -.0006; f.normalBias = .32; s.radius = 1.6; f.radius = 1.4; f.autoUpdate = false; s.map?.dispose(); (s as any).map = null; f.map?.dispose(); (f as any).map = null; this.farAge = 99; }
   setQuality(q: Quality) { this.q = q; this.dyn = 1; this.applyShadow(); this.mirror.scale = q.mirror || .3; this.post = new Post(this.r, q); this.resize(true); this.scene.traverse(o => { const m = (o as THREE.Mesh).material as THREE.Material; if (m && !Array.isArray(m)) m.needsUpdate = true; }); }
-  resize(force = false) { const w = innerWidth, h = innerHeight; const d = Math.min(devicePixelRatio || 1, this.q.dpr) * this.q.scale * this.dyn; this.r.setPixelRatio(1); const W = Math.round(w * d), H = Math.round(h * d); this.r.setSize(W, H, false); this.canvas.style.width = '100%'; this.canvas.style.height = '100%'; if (force) { this.post.w = 0; } this.post.setSize(W, H); this.mirror.setSize(W, H); G.uRes.value.set(W, H); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
+  resize(force = false) { const w = innerWidth, h = innerHeight; const d = Math.min(devicePixelRatio || 1, this.q.dpr * (isTouch() ? 1.4 : 1)) * this.q.scale * this.dyn; this.r.setPixelRatio(1); const W = Math.round(w * d), H = Math.round(h * d); this.r.setSize(W, H, false); this.canvas.style.width = '100%'; this.canvas.style.height = '100%'; if (force) { this.post.w = 0; } this.post.setSize(W, H); this.mirror.setSize(W, H); G.uRes.value.set(W, H); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
   /** Set the clock; `jump` rebuilds all light at once. */
   setTime(hour: number, jump = false) {
     const ch = this.sky.setHour(hour, this.r, jump); if (ch || jump) { this.dirty = true; const d = this.sky.daylight; this.lamp = 1 - .28 * d; G.uLamp.value.setRGB(this.lamp, this.lamp, this.lamp); setLamps(.72 + .28 * (1 - d)); G.uApronOn.value = 1 - THREE.MathUtils.smoothstep(d, .12, .6); }
